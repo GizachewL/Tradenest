@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "market/_cats.html" import category_select %}
+{% block title %}{{ 'Edit listing' if item else 'Sell something' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Edit listing' if item else 'Sell something' }}</h1>
+<form method="post" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="title">Title</label><input id="title" name="title" required minlength="3" maxlength="100" value="{{ form.get('title', '') }}">
+  <label for="cat">Category and type</label>{{ category_select(form.get('cat', '')) }}
+  <label for="description">Description</label><textarea id="description" name="description" rows="5" required minlength="10" maxlength="3000">{{ form.get('description', '') }}</textarea>
+  <label for="price">Price (for jobs, the pay)</label><input id="price" name="price" type="number" min="0" step="0.01" required value="{{ form.get('price', '') }}">
+  <label for="unit">Price is per</label><select id="unit" name="unit">{% for u in UNITS %}<option {{ 'selected' if form.get('unit') == u }}>{{ u }}</option>{% endfor %}</select>
+  <label for="moq">Minimum order quantity</label><input id="moq" name="moq" type="number" min="1" required value="{{ form.get('moq', 1) }}">
+  <details {{ 'open' if form.get('tier_qty1') }}><summary>Bulk prices (optional)</summary>
+  {% for n in [1,2,3] %}<div class="tier"><input name="tier_qty{{ n }}" type="number" min="2" placeholder="From quantity" aria-label="Bulk price {{ n }} from quantity" value="{{ form.get('tier_qty' ~ n, '') }}"><input name="tier_price{{ n }}" type="number" min="0" step="0.01" placeholder="Unit price" aria-label="Bulk price {{ n }} unit price" value="{{ form.get('tier_price' ~ n, '') }}"></div>{% endfor %}
+  </details>
+  <label for="lead_days">Lead time in days (optional)</label><input id="lead_days" name="lead_days" type="number" min="0" max="365" value="{{ form.get('lead_days', '') }}">
+  <label for="currency">Currency</label><select id="currency" name="currency">{% for c in CURRENCIES %}<option {{ 'selected' if form.get('currency') == c }}>{{ c }}</option>{% endfor %}</select>
+  <label for="condition">Condition</label><select id="condition" name="condition">{% for c in CONDITIONS %}<option {{ 'selected' if form.get('condition') == c }}>{{ c }}</option>{% endfor %}</select>
+  <label for="location">Location</label><input id="location" name="location" required maxlength="80" placeholder="City or area" value="{{ form.get('location', '') }}">
+  <label for="photos">Photos (up to 4, 5 MB each)</label><input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+  {% if item %}<p>Choosing new photos replaces the current ones.</p>
+  {% else %}<label class="check"><input type="checkbox" name="rules" required> <span>This follows the <a href="/terms">marketplace rules</a>.</span></label>{% endif %}
+  <button class="btn">{{ 'Save changes' if item else 'Publish listing' }}</button>
+</form>
+{% endblock %}

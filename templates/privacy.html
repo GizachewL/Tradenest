@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block content %}
+<h1>Privacy notice</h1>
+<h2>What we store</h2>
+<ul>
+  <li>Your username, a one-way hash of your password, your admin stage and account status, and the date you joined.</li>
+  <li>Messages you exchange with support.</li>
+  <li>Your listings and photos (public), saved items, orders, reviews (public) and reports. Hidden location data is removed from photos.</li>
+  <li>Your supplier profile and requests for quotation (public), quotes (seen by you and the buyer) and private messages between buyer and supplier.</li>
+  <li>Contact details you add to an order. Only the other party to that order sees them.</li>
+  <li>A log of account administration and of staff opening support chats, identified by account number.</li>
+  <li>A scrambled fingerprint of your network address to slow down password guessing. It expires after 15 minutes and is cleared on later sign-in activity.</li>
+</ul>
+<p>We do not ask for your email, phone number or real name. Our hosting and database providers (Render and MongoDB Atlas) process the data for us, possibly outside your country, and may keep their own logs.</p>
+<h2>Cookies and browser storage</h2>
+<p>One essential cookie keeps you signed in and protects forms. Your theme choice and demo chat messages stay in your browser. There are no advertising or tracking cookies.</p>
+<h2>Why, and who sees it</h2>
+<p>We use this data only to run your account and keep it secure. Only you and authorised support staff can read your support messages. Staff with a higher stage can manage accounts and see the activity log. Nobody can see your password. The people who run the server could access the database. We do not sell your data.</p>
+<h2>Your choices</h2>
+<p>On <a href="/account">My account</a> you can download your data or delete your account. Deletion removes your account record your listings, photos, reviews, requests, quotes, conversations and support messages, and clears your contact details from orders. Replies you wrote to others as staff stay in those conversations. The activity log keeps only the old account number, and backups may hold copies until they are replaced.</p>
+<h2>Contact</h2>
+<p>{% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}Contact the site owner through <a href="https://github.com/GizachewL">GitHub</a>.{% endif %}</p>
+{% endblock %}

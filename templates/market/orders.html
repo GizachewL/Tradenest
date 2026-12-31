@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}My orders{% endblock %}
+{% block content %}
+<h1>My orders</h1>
+{% for o in rows %}
+{% set selling = o.seller_id == g.user.id %}
+<div class="card review">
+  <h2><a href="/market/listing/{{ o.listing_id }}">{{ o.title }}</a></h2>
+  <p>{{ o.quantity or 1 }} {{ o.unit or 'piece' }} × {{ money(o.price, o.currency) }} = <strong>{{ money((o.quantity or 1) * o.price, o.currency) }}</strong> · <strong>{{ o.status|title }}</strong> · {{ o.created }} UTC</p>
+  <p>{{ 'Buyer: ' ~ people.get(o.buyer_id, 'removed account') if selling else 'Seller: ' ~ people.get(o.seller_id, 'removed account') }}</p>
+  {% if selling %}
+    {% if o.buyer_contact %}<p>Buyer contact: {{ o.buyer_contact }}</p>{% endif %}
+    {% if o.note %}<p class="body">{{ o.note }}</p>{% endif %}
+  {% elif o.seller_contact and o.status in ('accepted', 'completed') %}<p>Seller contact: {{ o.seller_contact }}</p>{% endif %}
+
+  <form method="post" class="row-actions">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if selling and o.status == 'requested' %}
+      <input name="contact" placeholder="Your phone or email" aria-label="Your phone or email" maxlength="100">
+      <button class="small-btn" formaction="/market/orders/{{ o.id }}/accept">Accept</button>
+      <button class="small-btn" formaction="/market/orders/{{ o.id }}/decline">Decline</button>
+    {% elif not selling and o.status in ('requested', 'accepted') %}
+      {% if o.status == 'accepted' %}<button class="small-btn" formaction="/market/orders/{{ o.id }}/complete">I received it</button>{% endif %}
+      <button class="small-btn" formaction="/market/orders/{{ o.id }}/cancel">Cancel order</button>
+    {% endif %}
+  </form>
+  {% if not selling and o.status == 'completed' and o.id not in reviewed %}
+  <form method="post" action="/market/orders/{{ o.id }}/review">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="rating{{ o.id }}">Rate the seller</label><select id="rating{{ o.id }}" name="rating">{% for n in [5,4,3,2,1] %}<option value="{{ n }}">{{ '★' * n }}</option>{% endfor %}</select>
+    <label for="text{{ o.id }}">Review</label><textarea id="text{{ o.id }}" name="text" maxlength="500"></textarea>
+    <button class="btn">Post review</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}<p class="notice">No orders yet. <a href="/market">Browse the marketplace</a>.</p>{% endfor %}
+{% endblock %}

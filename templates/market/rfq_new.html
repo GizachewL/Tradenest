@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "market/_cats.html" import category_select %}
+{% block title %}Post a request{% endblock %}
+{% block content %}
+<h1>Post a request</h1>
+<p>Your request and username are public.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="title">What do you need?</label><input id="title" name="title" required minlength="3" maxlength="100" value="{{ form.get('title', '') }}">
+  <label for="cat">Category and type</label>{{ category_select(form.get('cat', '')) }}
+  <label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" min="1" required value="{{ form.get('quantity', '') }}">
+  <label for="unit">Unit</label><select id="unit" name="unit">{% for u in UNITS %}<option {{ 'selected' if form.get('unit') == u }}>{{ u }}</option>{% endfor %}</select>
+  <label for="destination">Deliver to</label><input id="destination" name="destination" required maxlength="80" value="{{ form.get('destination', '') }}">
+  <label for="details">Details</label><textarea id="details" name="details" rows="5" required minlength="10" maxlength="2000">{{ form.get('details', '') }}</textarea>
+  <button class="btn">Post request</button>
+</form>
+{% endblock %}

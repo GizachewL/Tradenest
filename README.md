@@ -1,24 +1,6 @@
 # TradeNest
-Marketplace (books, digital files, goods, services, rentals, jobs, barter) with private chat.
 
-## Deploy
-1. MongoDB Atlas: create a cluster and database user, allow network access for your Render service, copy the connection string.
-2. GitHub: create a repository and upload all files in this folder (never upload `.env`).
-3. Render: New > Blueprint > choose the repository, then fill in MONGODB_URI, OWNER_EMAIL, OWNER_PASSWORD.
-
-The owner account is created on first start. The owner grants or removes admin rights under Menu > Admin.
-
-## Run locally
-`npm install`, copy `.env.example` to `.env`, then `node --env-file=.env server.js`
-
-## Limits
-- Messages are encrypted in the database, not end to end: whoever holds MESSAGE_KEY can read them. Attachments are not encrypted.
-- Do not change MESSAGE_KEY later, or old messages become unreadable.
-- No online payment: buyers and sellers arrange it, then confirm the order.
-- Files are stored in MongoDB, max 5 MB each.
-- No email verification or password reset yet.
-
-GitHub Pages cannot run this app; use Render.
+Website and account server for TradeNest.
 
 ## Vision
 
@@ -35,6 +17,78 @@ A single beautiful platform that can host:
 
 This repository is the high-quality foundation and public showcase of that vision.
 
+## Deploy on Render with MongoDB Atlas
+
+1. **Database.** In MongoDB Atlas create a cluster (the free one is enough to start) and a database user with read and write access to the `tradenest_market` database only. Copy the connection string and end its path with `/tradenest_market`.
+2. **Code.** Push these files to the `main` branch on GitHub.
+3. **Service.** In Render choose **New > Blueprint** and pick the repository. Render reads `render.yaml` and asks for:
+   - `MONGODB_URI`: the connection string
+   - `OWNER_USERNAME` and `OWNER_PASSWORD`: your first owner login (at least 10 characters)
+   - `CONTACT_EMAIL`: shown to users
+4. **Network access.** In Render open the service, then **Connect > Outbound**, and add those addresses to **Network Access** in Atlas. Then redeploy.
+5. **First login.** Sign in as the owner and choose a new password. Then delete `OWNER_PASSWORD` in Render.
+
+The free Render service sleeps when idle, so the first visit after a pause is slow.
+
+## Run on your own computer
+
+```
+pip install -r requirements.txt
+export MONGODB_URI=mongodb://localhost:27017/tradenest_market
+INSECURE_DEV=1 flask --app app create-owner
+INSECURE_DEV=1 flask --app app run
+```
+
+`INSECURE_DEV` allows plain http. Never set it on a live site.
+
+## Marketplace
+
+Categories and types are listed in `categories.py`. Buyers send an order request, the seller accepts or declines, and they arrange payment and delivery themselves. Listings have a unit, minimum order quantity and optional bulk prices. Buyers can contact suppliers privately and post requests for quotation. There is no online payment. Buyers can review a seller after confirming receipt. Managers and above handle reports.
+
+Photos are stored in MongoDB after being resized to at most 1200 pixels, so watch the database size.
+
+**Use a new database.** The earlier Node version of TradeNest stored data in a different shape, so end the connection string with `/tradenest_market`. Accounts from that version do not carry over. Owners sign in with a username, not an email.
+
+**Create a new Render service.** The earlier one runs Node; this one runs Python.
+
+## Admin stages
+
+| Stage | Can do |
+|---|---|
+| Support agent | Read and answer support chats |
+| Manager | Also disable, enable and reset passwords, and moderate listings |
+| Senior admin | Also delete accounts and see the activity log |
+| Owner | Also give or remove stages |
+
+Staff can only act on accounts below their own stage.
+
+## Before opening sign-ups
+
+- Add two-step verification for the owner and staff.
+- Have the privacy notice checked against the data protection law that applies to you and your users.
+- Set up regular database backups.
+- Test sign-up, selling and ordering on the live site with two accounts.
+
+## Current Features (Frontend Showcase)
+
+- Dark / light mode with system preference
+- Fully responsive design
+- Vision & categories sections
+- Real project showcase (Mind Summit, Gebeta)
+- Bookstore / Library concept
+- Online Market concept
+- Upload form preview (nothing is sent)
+- Green theme in plain CSS, with no external libraries or fonts
+- Grouped three-line menu with search
+- Chat demo that stays in the browser
+
+## Roadmap to Real Platform
+
+1. **Now** — This polished frontend + vision site
+2. **Next** — Backend (Supabase / Firebase / custom), object storage (Cloudflare R2 / S3), authentication
+3. **Then** — Real file uploads, type-based search & filtering, moderation
+4. **Later** — Marketplace payments, library/bookstore features, mobile apps, advanced discovery
+
 ## Projects by Gizachew
 
 - [Mind Summit](https://github.com/GizachewL/mind-summit) — Bilingual brain-challenge game
@@ -42,5 +96,5 @@ This repository is the high-quality foundation and public showcase of that visio
 
 ---
 
-Built with care by Gizachew.
+Built with care by Gizachew.  
 The best websites start with a clear vision and excellent foundations.

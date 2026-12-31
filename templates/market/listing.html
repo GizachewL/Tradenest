@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+<p><a href="/market">← Marketplace</a></p>
+<h1>{{ item.title }}</h1>
+{% if item.status != 'active' %}<p class="notice">This listing is {{ item.status }}.</p>{% endif %}
+<div class="photos">{% for p in item.images %}<img src="/market/image/{{ p }}" alt="Photo {{ loop.index }} of {{ item.title }}">{% endfor %}</div>
+<table class="tiers"><thead><tr><th>Quantity ({{ item.unit or 'piece' }})</th><th>Unit price</th></tr></thead><tbody>
+<tr><td>{{ item.moq or 1 }}+</td><td class="price">{{ money(item.price, item.currency) }}</td></tr>
+{% for t in item.tiers %}<tr><td>{{ t.qty }}+</td><td class="price">{{ money(t.price, item.currency) }}</td></tr>{% endfor %}
+</tbody></table>
+<p>Minimum order: {{ item.moq or 1 }} {{ item.unit or 'piece' }}{% if item.lead_days %} · Lead time: {{ item.lead_days }} days{% endif %}</p>
+<p>{{ CATEGORIES[item.category][1] }} › {{ item.type }} · {{ item.condition }} · {{ item.location }}</p>
+<p>Supplier: <a href="/market/supplier/{{ item.seller_id }}"><strong>{{ seller.company or seller.username }}</strong></a> {% if rating %}· ★ {{ '%.1f'|format(rating) }} ({{ count }} review{{ '' if count == 1 else 's' }}){% else %}· no reviews yet{% endif %}</p>
+<p class="body">{{ item.description }}</p>
+<p class="notice">Stay safe: meet in a public place, check the item first, and never send money in advance to someone you do not know.</p>
+
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% if not g.user %}
+  <p><a class="btn" href="/login">Log in to order</a></p>
+{% elif g.user.id == item.seller_id %}
+  <div class="row-actions">
+    {% if item.status != 'removed' %}
+    <a class="small-btn" href="/market/listing/{{ item.id }}/edit">Edit</a>
+    <form method="post" action="/market/listing/{{ item.id }}/status">{{ token() }}<input type="hidden" name="status" value="{{ 'sold' if item.status == 'active' else 'active' }}"><button class="small-btn">{{ 'Mark as sold' if item.status == 'active' else 'List again' }}</button></form>
+    {% endif %}
+    <form method="post" action="/market/listing/{{ item.id }}/delete">{{ token() }}<label class="check"><input type="checkbox" required> Yes, delete</label><button class="small-btn">Delete listing</button></form>
+  </div>
+{% else %}
+  <form method="post" action="/market/listing/{{ item.id }}/save">{{ token() }}<button class="btn ghost">{{ '♥ Saved (remove)' if saved else '♡ Save' }}</button></form>
+  {% if item.status == 'active' %}
+  <h2>Contact supplier</h2>
+  <form method="post" action="/market/listing/{{ item.id }}/inquire" class="card">{{ token() }}
+    <label for="body">Your question</label><textarea id="body" name="body" rows="3" required maxlength="2000"></textarea>
+    <button class="btn">Send inquiry</button>
+  </form>
+  {% endif %}
+  {% if order %}<p class="notice">You have an open order. <a href="/market/orders">See my orders</a></p>
+  {% elif item.status == 'active' %}
+  <h2>Start an order</h2>
+  <form method="post" action="/market/listing/{{ item.id }}/order" class="card">{{ token() }}
+    <label for="quantity">Quantity ({{ item.unit or 'piece' }})</label><input id="quantity" name="quantity" type="number" required min="{{ item.moq or 1 }}" value="{{ item.moq or 1 }}">
+    <label for="contact">Your phone or email (only this seller sees it)</label><input id="contact" name="contact" required minlength="5" maxlength="100">
+    <label for="note">Note to the seller</label><textarea id="note" name="note" rows="2" maxlength="500"></textarea>
+    <button class="btn">Send request</button>
+  </form>
+  {% endif %}
+  <details><summary>Report this listing</summary>
+    <form method="post" action="/market/listing/{{ item.id }}/report" class="card">{{ token() }}
+      <label for="reason">What is wrong?</label><textarea id="reason" name="reason" required minlength="5" maxlength="500"></textarea>
+      <button class="btn">Send report</button>
+    </form>
+  </details>
+{% endif %}
+{% if moderator and g.user.id != item.seller_id %}
+  <h2>Moderation</h2>
+  <form method="post" action="/market/moderate/{{ item.id }}/{{ 'restore' if item.status == 'removed' else 'remove' }}">{{ token() }}<button class="small-btn">{{ 'Restore listing' if item.status == 'removed' else 'Remove listing' }}</button></form>
+{% endif %}
+{% if reviews %}
+  <h2>Seller reviews</h2>
+  {% for r in reviews %}<div class="card review"><strong>★ {{ r.rating }}</strong> {{ people.get(r.buyer_id, 'A buyer') }}<p class="body">{{ r.text }}</p></div>{% endfor %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,463 @@
+"""TradeNest: public site, accounts, support chat, admin and marketplace on Flask + MongoDB."""
+import hashlib
+import hmac
+import os
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from pathlib import Path
+
+import click
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+                   request, send_from_directory, session, url_for)
+from pymongo.errors import DuplicateKeyError
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from db import Store, connect, stamp
+from market import create_market
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js"}  # nothing else in the folder is served
+USERNAME = re.compile(r"[a-z0-9_]{3,30}")
+COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
+WINDOW = timedelta(minutes=15)
+MAX_FAILURES = 5
+# Admin stages. Only the owner can give or remove them.
+USER, SUPPORT, MANAGER, ADMIN, OWNER = range(5)
+STAGES = ["User", "Support agent", "Manager", "Senior admin", "Owner"]
+# Lowest stage allowed to perform each action on a user of a lower stage.
+NEEDS = {"disable": MANAGER, "enable": MANAGER, "reset": MANAGER, "delete": ADMIN, "stage": OWNER}
+
+
+def create_app(database=None):
+    dev = os.environ.get("INSECURE_DEV") == "1"
+    secret = os.environ.get("SECRET_KEY") or (secrets.token_hex(32) if dev else None)
+    if not secret:
+        raise RuntimeError("Set SECRET_KEY.")
+    if database is None:
+        if not os.environ.get("MONGODB_URI"):
+            raise RuntimeError("Set MONGODB_URI.")
+        database = connect(os.environ["MONGODB_URI"])
+    store = Store(database)
+    db = store.db
+
+    app = Flask(__name__, static_folder=None)
+    app.config.update(
+        SECRET_KEY=secret,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=not dev,
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
+        MAX_CONTENT_LENGTH=64 * 1024,
+        TRUSTED_HOSTS=os.environ.get("TRUSTED_HOSTS", "").split(",") if os.environ.get("TRUSTED_HOSTS") else None,
+    )
+    if os.environ.get("RENDER") or os.environ.get("BEHIND_PROXY") == "1":
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+    dummy_hash = generate_password_hash(secrets.token_hex(16))
+
+    def client_ip():
+        # Render sits behind Cloudflare, which puts the visitor's address in this header.
+        if os.environ.get("RENDER") and request.headers.get("CF-Connecting-IP"):
+            return request.headers["CF-Connecting-IP"]
+        return request.remote_addr
+
+    def find_user(**query):
+        return db.users.find_one(query)
+
+    def audit(action, target=None, actor=None):
+        db.audit.insert_one({"at": stamp(), "actor": actor or (g.user["id"] if g.get("user") else None),
+                             "action": action, "target": target})
+
+    # ----- rate limiting (only a keyed hash of the IP address is stored) -----
+    def key(kind, value=""):
+        raw = f"{kind}|{client_ip()}|{value}".encode()
+        return hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+
+    def too_many(k, limit):
+        since = datetime.now(timezone.utc) - WINDOW
+        return db.attempts.count_documents({"key": k, "at": {"$gte": since}}) >= limit
+
+    def record(k):
+        db.attempts.insert_one({"key": k, "at": datetime.now(timezone.utc)})
+
+    def limited(kind, value, limit):
+        """Count one use and say whether the limit was already reached."""
+        k = key(kind, value)
+        if too_many(k, limit):
+            return True
+        record(k)
+        return False
+
+    def password_problem(password, username):
+        if not 10 <= len(password) <= 128:
+            return "Use a password of 10 to 128 characters."
+        if password.lower() in COMMON or username in password.lower() or len(set(password)) < 5:
+            return "That password is too easy to guess."
+
+    def new_user(username, password, role=USER, must_change=False):
+        return store.insert("users", username=username, password=generate_password_hash(password),
+                            role=role, active=True, version=0, must_change=must_change)
+
+    def update_user(uid, **changes):
+        """Change a user and sign them out everywhere."""
+        db.users.update_one({"id": uid}, {"$set": changes, "$inc": {"version": 1}})
+
+    def sign_in(user):
+        session.clear()
+        session.permanent = True
+        session.update(uid=user["id"], v=user["version"])
+
+    # ----- request checks -----
+    @app.before_request
+    def load_user_and_check_csrf():
+        g.user = None
+        if request.endpoint in ("healthz", "asset"):
+            return
+        if "uid" in session:
+            user = find_user(id=session["uid"])
+            if user and user["active"] and user["version"] == session.get("v"):
+                g.user = user
+            else:
+                session.clear()
+        if request.method == "POST":
+            if request.endpoint in ("market.sell", "market.edit"):
+                if not g.user:
+                    return redirect(url_for("login"))
+                request.max_content_length = 21 * 1024 * 1024  # room for photos
+            sent = request.form.get("csrf", "")
+            if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
+                abort(400, "This form expired. Go back, reload the page and try again.")
+        if g.user and g.user["must_change"] and request.endpoint not in ("account", "change_password", "logout", "privacy"):
+            flash("Choose a new password to continue.")
+            return redirect(url_for("account"))
+
+    def csrf_token():
+        if "csrf" not in session:
+            session["csrf"] = secrets.token_urlsafe(32)
+        return session["csrf"]
+    app.jinja_env.globals.update(csrf_token=csrf_token, STAGES=STAGES, NEEDS=NEEDS)
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.update({
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; media-src blob:; "
+                                       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        })
+        if not dev:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        if request.endpoint not in ("asset", "home"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.errorhandler(413)
+    def too_large(_):
+        return "That upload is too large. Use up to 4 photos of 5 MB each.", 413
+
+    def login_required(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not g.user:
+                return redirect(url_for("login"))
+            return view(*args, **kwargs)
+        return wrapped
+
+    def staff_required(minimum):
+        def decorate(view):
+            @wraps(view)
+            @login_required
+            def wrapped(*args, **kwargs):
+                if g.user["role"] < minimum:
+                    abort(403)
+                return view(*args, **kwargs)
+            return wrapped
+        return decorate
+
+    market = create_market(store, {"login_required": login_required, "staff_required": staff_required,
+                                   "limited": limited, "audit": audit})
+    app.register_blueprint(market)
+
+    # ----- public site -----
+    @app.get("/")
+    def home():
+        return send_from_directory(ROOT, "index.html")
+
+    @app.get("/<name>")
+    def asset(name):
+        if name not in PUBLIC_FILES:
+            abort(404)
+        return send_from_directory(ROOT, name)
+
+    @app.get("/healthz")
+    def healthz():
+        return "ok"
+
+    @app.get("/api/session")
+    def api_session():
+        return jsonify(user=g.user["username"] if g.user else None,
+                       role=g.user["role"] if g.user else USER, csrf=csrf_token())
+
+    @app.get("/privacy")
+    def privacy():
+        return render_template("privacy.html", contact=os.environ.get("CONTACT_EMAIL"))
+
+    @app.get("/terms")
+    def terms():
+        return render_template("terms.html")
+
+    # ----- accounts -----
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if request.method == "POST":
+            username = request.form.get("username", "").strip().lower()
+            password = request.form.get("password", "")
+            k = key("signup")
+            problem = password_problem(password, username)
+            if too_many(k, 5):
+                flash("Too many sign-ups from your network. Try again in 15 minutes.")
+            elif not USERNAME.fullmatch(username):
+                flash("Usernames are 3 to 30 letters, numbers or underscores.")
+            elif problem:
+                flash(problem)
+            elif not request.form.get("consent"):
+                flash("Please accept the privacy notice and rules.")
+            else:
+                record(k)
+                try:
+                    user = new_user(username, password)
+                except DuplicateKeyError:
+                    flash("That username is taken.")
+                else:
+                    sign_in(user)
+                    return redirect(url_for("account"))
+        return render_template("auth.html", register=True)
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if request.method == "POST":
+            username = request.form.get("username", "").strip().lower()[:30]
+            password = request.form.get("password", "")[:128]
+            k = key("login", username)
+            if too_many(k, MAX_FAILURES) or too_many(key("login-ip"), MAX_FAILURES * 4):
+                flash("Too many attempts. Try again in 15 minutes.")
+                return render_template("auth.html", register=False), 429
+            user = find_user(username=username)
+            # Always check a hash, so response time does not reveal which usernames exist.
+            valid = check_password_hash(user["password"] if user else dummy_hash, password)
+            if user and valid and user["active"]:
+                db.attempts.delete_many({"key": k})
+                sign_in(user)
+                return redirect(url_for("account"))
+            record(k)
+            record(key("login-ip"))
+            flash("Wrong username or password, or the account is disabled.")
+        return render_template("auth.html", register=False)
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("home"))
+
+    @app.get("/account")
+    @login_required
+    def account():
+        return render_template("account.html")
+
+    def confirmed(password):
+        k = key("confirm", str(g.user["id"]))
+        if too_many(k, MAX_FAILURES):
+            return False
+        if check_password_hash(g.user["password"], password[:128]):
+            return True
+        record(k)
+        return False
+
+    @app.post("/account/password")
+    @login_required
+    def change_password():
+        new = request.form.get("new", "")
+        problem = password_problem(new, g.user["username"])
+        if not confirmed(request.form.get("current", "")):
+            flash("Current password is wrong, or there were too many attempts.")
+        elif problem:
+            flash(problem)
+        elif check_password_hash(g.user["password"], new):
+            flash("Choose a password you are not already using.")
+        else:
+            update_user(g.user["id"], password=generate_password_hash(new), must_change=False)
+            sign_in(find_user(id=g.user["id"]))
+            flash("Password changed. Other devices have been signed out.")
+        return redirect(url_for("account"))
+
+    @app.post("/account/export")
+    @login_required
+    def export():
+        uid = g.user["id"]
+        response = jsonify(
+            username=g.user["username"], created=g.user["created"], stage=STAGES[g.user["role"]],
+            history=[{"at": e["at"], "action": e["action"]}
+                     for e in db.audit.find({"$or": [{"target": uid}, {"actor": uid}]})],
+            support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": m["body"]}
+                              for m in db.messages.find({"user_id": uid}).sort([("_id", 1)])],
+            marketplace=market.export(uid))
+        response.headers["Content-Disposition"] = "attachment; filename=my-data.json"
+        return response
+
+    def remove_user(uid):
+        """Delete an account with its listings, photos and support conversation."""
+        market.forget(uid)
+        db.messages.delete_many({"user_id": uid})
+        db.users.delete_one({"id": uid})
+
+    @app.post("/account/delete")
+    @login_required
+    def delete_account():
+        if not confirmed(request.form.get("current", "")):
+            flash("Password is wrong, or there were too many attempts.")
+        elif g.user["role"] == OWNER:
+            flash("The owner account cannot be deleted here.")
+        else:
+            audit("account deleted", g.user["id"])
+            remove_user(g.user["id"])
+            session.clear()
+            flash("Your account has been deleted.")
+            return redirect(url_for("login"))
+        return redirect(url_for("account"))
+
+    # ----- support -----
+    def thread(uid):
+        messages = list(db.messages.find({"user_id": uid}).sort([("_id", 1)]))
+        senders = {u["id"]: u["username"] for u in
+                   db.users.find({"id": {"$in": [m["sender_id"] for m in messages]}})}
+        return [{**m, "sender": senders.get(m["sender_id"])} for m in messages]
+
+    def post_message(uid, from_staff):
+        body = request.form.get("body", "").strip()
+        if not 1 <= len(body) <= 2000:
+            flash("Write a message of 1 to 2000 characters.")
+        elif not from_staff and limited("message", str(g.user["id"]), 20):
+            flash("You have sent many messages. Try again in 15 minutes.")
+        else:
+            db.messages.insert_one({"user_id": uid, "sender_id": g.user["id"], "from_staff": from_staff,
+                                    "body": body, "at": stamp()})
+
+    @app.get("/contact")
+    def contact():
+        return render_template("contact.html", contact=os.environ.get("CONTACT_EMAIL"))
+
+    @app.route("/support", methods=["GET", "POST"])
+    @login_required
+    def support():
+        # The conversation is always the signed-in user's own; no id is taken from the request.
+        if request.method == "POST":
+            post_message(g.user["id"], False)
+            return redirect(url_for("support"))
+        return render_template("support.html", messages=thread(g.user["id"]), customer=None)
+
+    @app.get("/support/inbox")
+    @staff_required(SUPPORT)
+    def inbox():
+        latest = {}
+        for m in db.messages.find({}, {"body": 0}).sort([("_id", -1)]).limit(2000):
+            latest.setdefault(m["user_id"], m)
+        latest.pop(g.user["id"], None)
+        users = {u["id"]: u["username"] for u in db.users.find({"id": {"$in": list(latest)}})}
+        rows = [{"id": uid, "username": users[uid], "at": m["at"], "from_staff": m["from_staff"]}
+                for uid, m in latest.items() if uid in users]
+        rows.sort(key=lambda r: r["from_staff"])  # waiting first, newest first within each group
+        return render_template("inbox.html", rows=rows)
+
+    @app.route("/support/inbox/<int:uid>", methods=["GET", "POST"])
+    @staff_required(SUPPORT)
+    def conversation(uid):
+        customer = find_user(id=uid) or abort(404)
+        if uid == g.user["id"]:
+            return redirect(url_for("support"))
+        if request.method == "POST":
+            post_message(uid, True)
+            return redirect(url_for("conversation", uid=uid))
+        audit("opened support chat", uid)
+        return render_template("support.html", messages=thread(uid), customer=customer)
+
+    # ----- admin -----
+    def admin_page(temporary=None):
+        users = list(db.users.find({}, {"password": 0}).sort([("role", -1), ("id", 1)]))
+        log = list(db.audit.find().sort([("_id", -1)]).limit(50)) if g.user["role"] >= ADMIN else None
+        return render_template("admin.html", users=users, log=log, temporary=temporary,
+                               names={u["id"]: u["username"] for u in users})
+
+    @app.get("/admin")
+    @staff_required(SUPPORT)
+    def admin():
+        return admin_page()
+
+    @app.post("/admin/users/<int:uid>/<action>")
+    @staff_required(MANAGER)
+    def admin_action(uid, action):
+        if action not in NEEDS:
+            abort(404)
+        user = find_user(id=uid) or abort(404)
+        # Nobody can act on themselves, on an equal or higher stage, or beyond their own stage.
+        if uid == g.user["id"] or user["role"] >= g.user["role"] or g.user["role"] < NEEDS[action]:
+            abort(403)
+        if not confirmed(request.form.get("admin_password", "")):
+            flash("Your password is wrong, or there were too many attempts.")
+            return redirect(url_for("admin"))
+        note = action
+        if action in ("disable", "enable"):
+            update_user(uid, active=action == "enable")
+            market.set_active(uid, action == "enable")
+        elif action == "delete":
+            remove_user(uid)
+        elif action == "stage":
+            stage = request.form.get("stage", type=int)
+            if stage not in (USER, SUPPORT, MANAGER, ADMIN):
+                abort(400)
+            update_user(uid, role=stage)
+            note = f"set stage: {STAGES[stage]}"
+        elif action == "reset":
+            temporary = secrets.token_urlsafe(12)
+            update_user(uid, password=generate_password_hash(temporary), must_change=True)
+            audit("password reset", uid)
+            return admin_page((user["username"], temporary))  # shown once, never stored in a cookie
+        audit(note, uid)
+        flash(f"Done: {note} ({user['username']}).")
+        return redirect(url_for("admin"))
+
+    # ----- creating the owner -----
+    def make_owner(username, password, must_change=False):
+        username = username.strip().lower()
+        problem = None if USERNAME.fullmatch(username) else "Invalid username."
+        problem = problem or password_problem(password, username)
+        if problem:
+            raise ValueError(problem)
+        new_user(username, password, OWNER, must_change)
+
+    # Render's free plan has no shell, so the first owner can come from two settings.
+    name, password = os.environ.get("OWNER_USERNAME"), os.environ.get("OWNER_PASSWORD")
+    if name and password and not find_user(role=OWNER):
+        try:
+            make_owner(name, password, must_change=True)
+        except DuplicateKeyError:
+            app.logger.warning("Owner not created: it already exists or the username is taken.")
+        except ValueError as error:
+            app.logger.warning("Owner not created: %s", error)
+
+    @app.cli.command("create-owner")
+    @click.option("--username", prompt=True)
+    @click.password_option()
+    def create_owner(username, password):
+        try:
+            make_owner(username, password)
+        except ValueError as error:
+            raise click.ClickException(str(error))
+        except DuplicateKeyError:
+            raise click.ClickException("An owner already exists, or that username is taken.")
+        click.echo("Owner created.")
+
+    return app

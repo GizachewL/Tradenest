@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ row.title }}{% endblock %}
+{% block content %}
+<p><a href="/market/messages">← Messages</a></p>
+<h1>{{ row.title }}</h1>
+<p>With <strong>{{ other }}</strong>. Never send passwords or money to someone you do not know.</p>
+<div class="thread">{% for m in row.messages %}<div class="row {{ 'own' if m.sender == g.user.id }}"><div class="bubble"><div class="body">{{ m.body }}</div><div class="meta">{{ m.at }} UTC</div></div></div>{% else %}<p class="notice">No messages yet.</p>{% endfor %}</div>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="body">Message</label><textarea id="body" name="body" rows="3" required maxlength="2000"></textarea>
+  <button class="btn">Send</button>
+</form>
+{% endblock %}

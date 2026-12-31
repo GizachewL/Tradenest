@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<h1>Messages</h1>
+{% for r in rows %}<a class="card link review block" href="/market/messages/{{ r.id }}"><h3>{{ r.title }}</h3><p>{{ people.get(r.seller_id if r.buyer_id == g.user.id else r.buyer_id, 'removed account') }} · {{ r.updated }} UTC</p></a>
+{% else %}<p class="notice">No conversations yet.</p>{% endfor %}
+{% endblock %}

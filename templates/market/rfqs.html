@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Requests for quotation{% endblock %}
+{% block content %}
+<h1>Requests for quotation</h1>
+<p>Say what you need and let suppliers send you prices.</p>
+<p class="actions start"><a class="btn" href="/market/rfq/new">Post a request</a></p>
+{% if own %}<h2>My requests</h2>{% for r in own %}<p><a href="/market/rfq/{{ r.id }}">{{ r.title }}</a> · {{ r.status }}</p>{% endfor %}{% endif %}
+<h2>Open requests</h2>
+{% for r in rows %}<a class="card link review block" href="/market/rfq/{{ r.id }}"><h3>{{ r.title }}</h3><p>{{ r.quantity }} {{ r.unit }} · {{ r.type }} · to {{ r.destination }}</p></a>
+{% else %}<p class="notice">No open requests.</p>{% endfor %}
+{% endblock %}

@@ -1,14 +1,21 @@
 services:
   - type: web
-    name: tradenest
-    runtime: node
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /health
+    name: tradenest-market
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn 'app:create_app()' --workers 2 --timeout 60 --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
     envVars:
-      - {key: NODE_ENV, value: production}
-      - {key: MONGODB_URI, sync: false}
-      - {key: JWT_SECRET, generateValue: true}
-      - {key: MESSAGE_KEY, generateValue: true}
-      - {key: OWNER_EMAIL, sync: false}
-      - {key: OWNER_PASSWORD, sync: false}
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: OWNER_USERNAME
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Reported listings{% endblock %}
+{% block content %}
+<h1>Reported listings</h1>
+{% for r in rows %}
+<div class="card review">
+  <h2><a href="/market/listing/{{ r.listing_id }}">{{ titles[r.listing_id].title if r.listing_id in titles else 'Listing' }}</a></h2>
+  <p class="body">{{ r.reason }}</p>
+  <form method="post" class="row-actions">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="small-btn" formaction="/market/moderate/{{ r.listing_id }}/remove">Remove listing</button>
+    <button class="small-btn" formaction="/market/moderate/{{ r.listing_id }}/dismiss">Dismiss</button>
+  </form>
+</div>
+{% else %}<p class="notice">No open reports.</p>{% endfor %}
+{% endblock %}

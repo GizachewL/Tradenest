@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "market/_cats.html" import searchbar %}
+{% block title %}Suppliers{% endblock %}
+{% block width %}{% endblock %}
+{% block content %}
+{{ searchbar(words, 'suppliers') }}
+<h1>Suppliers</h1>
+<div class="grid">{% for s in rows %}<a class="card link" href="/market/supplier/{{ s.id }}"><h3>{{ s.company or s.username }}</h3><p>{{ s.business_type or 'Seller' }}{% if s.place %} · {{ s.place }}{% endif %}</p></a>
+{% else %}<p class="notice">No suppliers found.</p>{% endfor %}</div>
+{% endblock %}

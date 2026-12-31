@@ -1,0 +1,35 @@
+{% macro category_select(selected, any=False) %}
+<select id="cat" name="cat" {{ '' if any else 'required' }}>
+  <option value="">{{ 'All categories' if any else 'Choose category and type…' }}</option>
+  {% for key, c in CATEGORIES.items() %}<optgroup label="{{ c[0] }} {{ c[1] }}">
+    {% if any %}<option value="{{ key }}" {{ 'selected' if selected == key }}>All {{ c[1] }}</option>{% endif %}
+    {% for t in c[2] %}<option value="{{ key }}|{{ t }}" {{ 'selected' if selected == key ~ '|' ~ t }}>{{ t }}</option>{% endfor %}
+  </optgroup>{% endfor %}
+</select>
+{% endmacro %}
+{% macro searchbar(words='', scope='products') %}
+<form method="get" action="/market/search" class="searchbar" role="search">
+  <select name="in" aria-label="Search in"><option value="products">Products</option><option value="suppliers" {{ 'selected' if scope == 'suppliers' }}>Suppliers</option></select>
+  <input name="q" type="search" value="{{ words }}" maxlength="80" placeholder="What are you looking for?" aria-label="Search words">
+  <button class="btn">Search</button>
+</form>
+{% endmacro %}
+{% macro sidebar() %}
+<nav class="catmenu" aria-label="Categories"><details open><summary>Categories</summary>
+  <ul>{% for key, c in CATEGORIES.items() %}<li><a href="/market?cat={{ key }}">{{ c[0] }} {{ c[1] }}</a>
+    <div class="flyout">{% for t in c[2] %}<a href="/market?cat={{ key|urlencode }}%7C{{ t|urlencode }}">{{ t }}</a>{% endfor %}</div></li>{% endfor %}</ul>
+</details></nav>
+{% endmacro %}
+{% macro cards(items) %}
+<div class="grid">
+{% for i in items %}
+  <a class="card link product" href="/market/listing/{{ i.id }}">
+    {% if i.images %}<img src="/market/image/{{ i.images[0] }}" alt="" loading="lazy">{% else %}<div class="noimage">{{ CATEGORIES[i.category][0] }}</div>{% endif %}
+    <h3>{{ i.title }}</h3>
+    <p class="price">{% if i.tiers %}{{ money(i.tiers[-1].price, i.currency) }} – {% endif %}{{ money(i.price, i.currency) }}</p>
+    <p>Min. order: {{ i.moq or 1 }} {{ i.unit or 'piece' }}</p>
+    <p>{{ i.type }} · {{ i.location }}{% if i.status != 'active' %} · <strong>{{ i.status|title }}</strong>{% endif %}</p>
+  </a>
+{% endfor %}
+</div>
+{% endmacro %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Support inbox{% endblock %}
+{% block content %}
+<h1>Support inbox</h1>
+<div class="scroll"><table>
+  <thead><tr><th>User</th><th>Status</th><th>Last message (UTC)</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td><a href="/support/inbox/{{ r.id }}">{{ r.username }}</a></td><td>{{ 'Answered' if r.from_staff else 'Waiting for reply' }}</td><td>{{ r.at }}</td></tr>
+  {% else %}<tr><td colspan="3">No conversations.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

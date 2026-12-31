@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sign up' if register else 'Log in' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Create your account' if register else 'Log in' }}</h1>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="username">Username</label>
+  <input id="username" name="username" required autocomplete="username" maxlength="30">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" required maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}" {% if register %}minlength="10"{% endif %}>
+  {% if register %}
+  <p>At least 10 characters.</p>
+  <label class="check"><input type="checkbox" name="consent" required> <span>I accept the <a href="/privacy">privacy notice</a> and <a href="/terms">rules</a>.</span></label>
+  {% endif %}
+  <button class="btn">{{ 'Sign up' if register else 'Log in' }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Supplier profile{% endblock %}
+{% block content %}
+<h1>Supplier profile</h1>
+<p>This is public.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="company">Company or shop name</label><input id="company" name="company" maxlength="80" value="{{ s.company or '' }}">
+  <label for="business_type">Business type</label><select id="business_type" name="business_type">{% for t in BUSINESS_TYPES %}<option {{ 'selected' if s.business_type == t }}>{{ t }}</option>{% endfor %}</select>
+  <label for="place">City and country</label><input id="place" name="place" maxlength="80" value="{{ s.place or '' }}">
+  <label for="about">About</label><textarea id="about" name="about" rows="5" maxlength="1000">{{ s.about or '' }}</textarea>
+  <button class="btn">Save</button>
+</form>
+{% endblock %}

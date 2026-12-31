@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "market/_cats.html" import cards %}
+{% block title %}{{ s.company or s.username }}{% endblock %}
+{% block width %}{% endblock %}
+{% block content %}
+<h1>{{ s.company or s.username }}</h1>
+<p>{{ s.business_type or 'Seller' }}{% if s.place %} · {{ s.place }}{% endif %} · Member since {{ s.created[:10] }} · {% if rating %}★ {{ '%.1f'|format(rating) }} ({{ count }}){% else %}No reviews yet{% endif %}</p>
+<p class="notice">Profile details are written by the seller and have not been verified.</p>
+{% if s.about %}<p class="body">{{ s.about }}</p>{% endif %}
+{% if g.user and g.user.id == s.id %}<p><a href="/market/profile">Edit my profile</a></p>{% endif %}
+<h2>Products</h2>
+{% if items %}{{ cards(items) }}{% else %}<p class="notice">No active listings.</p>{% endif %}
+{% endblock %}

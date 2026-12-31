@@ -1,0 +1,51 @@
+"""MongoDB access. Documents use small integer ids so that URLs stay short."""
+from datetime import datetime, timezone
+
+from pymongo import MongoClient, ReturnDocument
+
+
+def connect(uri):
+    client = MongoClient(uri, serverSelectionTimeoutMS=10000)
+    return client.get_default_database(default="tradenest_market")
+
+
+def stamp():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+class Store:
+    def __init__(self, database):
+        self.db = database
+        d = database
+        if d.users.find_one({"id": None}):
+            raise RuntimeError("This database belongs to another app. Use a new database name in MONGODB_URI.")
+        d.users.create_index("id", unique=True)
+        d.users.create_index("username", unique=True)
+        d.users.create_index("role", unique=True, partialFilterExpression={"role": 4})  # one owner
+        d.attempts.create_index("at", expireAfterSeconds=900)
+        d.attempts.create_index("key")
+        d.messages.create_index("user_id")
+        d.listings.create_index("id", unique=True)
+        d.listings.create_index([("status", 1), ("category", 1), ("type", 1), ("id", -1)])
+        d.listings.create_index("seller_id")
+        d.images.create_index("id", unique=True)
+        d.images.create_index("listing_id")
+        d.orders.create_index("id", unique=True)
+        d.orders.create_index("buyer_id")
+        d.orders.create_index("seller_id")
+        d.reviews.create_index("order_id", unique=True)
+        d.favorites.create_index([("user_id", 1), ("listing_id", 1)], unique=True)
+        d.inquiries.create_index("id", unique=True)
+        d.rfqs.create_index("id", unique=True)
+        d.quotes.create_index([("rfq_id", 1), ("seller_id", 1)], unique=True)
+        d.reports.create_index([("listing_id", 1), ("reporter_id", 1)], unique=True)
+
+    def next_id(self, name):
+        doc = self.db.counters.find_one_and_update(
+            {"_id": name}, {"$inc": {"value": 1}}, upsert=True, return_document=ReturnDocument.AFTER)
+        return doc["value"]
+
+    def insert(self, name, **fields):
+        fields = {"id": self.next_id(name), **fields, "created": stamp()}
+        self.db[name].insert_one(dict(fields))
+        return fields

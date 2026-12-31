@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Contact us{% endblock %}
+{% block content %}
+<h1>Contact us</h1>
+<div class="card">
+  <p>Send us a private message. Only you and authorised support staff can read it.</p>
+  {% if g.user %}<p class="actions"><a class="btn" href="/support">Message support</a></p>
+  {% else %}<p class="actions"><a class="btn" href="/login">Log in to message us</a> <a class="btn ghost" href="/register">Sign up</a></p>{% endif %}
+  {% if contact %}<p>Or email <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>{% endif %}
+</div>
+{% endblock %}
