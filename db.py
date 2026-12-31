@@ -38,6 +38,11 @@ class Store:
         d.inquiries.create_index("id", unique=True)
         d.rfqs.create_index("id", unique=True)
         d.quotes.create_index([("rfq_id", 1), ("seller_id", 1)], unique=True)
+        d.chats.create_index("id", unique=True)
+        d.chats.create_index("members")
+        d.chat_messages.create_index([("chat_id", 1), ("id", -1)])
+        d.attachments.create_index("id", unique=True)
+        d.files.create_index("listing_id")
         d.reports.create_index([("listing_id", 1), ("reporter_id", 1)], unique=True)
 
     def next_id(self, name):
@@ -45,7 +50,7 @@ class Store:
             {"_id": name}, {"$inc": {"value": 1}}, upsert=True, return_document=ReturnDocument.AFTER)
         return doc["value"]
 
-    def insert(self, name, **fields):
-        fields = {"id": self.next_id(name), **fields, "created": stamp()}
-        self.db[name].insert_one(dict(fields))
+    def insert(self, collection, /, **fields):
+        fields = {"id": self.next_id(collection), **fields, "created": stamp()}
+        self.db[collection].insert_one(dict(fields))
         return fields

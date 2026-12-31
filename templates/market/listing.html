@@ -13,6 +13,7 @@
 <p>{{ CATEGORIES[item.category][1] }} › {{ item.type }} · {{ item.condition }} · {{ item.location }}</p>
 <p>Supplier: <a href="/market/supplier/{{ item.seller_id }}"><strong>{{ seller.company or seller.username }}</strong></a> {% if rating %}· ★ {{ '%.1f'|format(rating) }} ({{ count }} review{{ '' if count == 1 else 's' }}){% else %}· no reviews yet{% endif %}</p>
 <p class="body">{{ item.description }}</p>
+{% if item.file_name %}<p>{% if can_download %}<a class="btn ghost" href="/market/listing/{{ item.id }}/download">Download {{ item.file_name }}</a>{% else %}Includes a downloadable file, available once the seller accepts your order.{% endif %}</p>{% endif %}
 <p class="notice">Stay safe: meet in a public place, check the item first, and never send money in advance to someone you do not know.</p>
 
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}

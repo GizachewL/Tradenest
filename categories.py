@@ -11,6 +11,8 @@ CATEGORIES = {
     "sports": ("⚽", "Sports & hobbies", ["Sports gear", "Outdoor", "Art & crafts", "Collectibles"]),
     "farm": ("🌾", "Agriculture & food", ["Crops & grain", "Coffee & spices", "Livestock", "Farm equipment", "Packaged food"]),
     "business": ("🏭", "Business & industry", ["Machinery", "Building materials", "Office equipment", "Wholesale"]),
+    "rentals": ("🔑", "Rentals", ["Equipment", "Vehicles for hire", "Event items", "Clothing hire", "Other rentals"]),
+    "barter": ("🔄", "Barter & swap", ["Swap goods", "Swap services"]),
     "digital": ("💾", "Digital products", ["Software", "Templates", "Design & media", "E-books"]),
     "services": ("🛠️", "Services", ["Repairs", "Construction", "Transport", "Tech & design", "Tutoring", "Events", "Other services"]),
     "jobs": ("💼", "Jobs", ["Full time", "Part time", "Freelance", "Internship"]),

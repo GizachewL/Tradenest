@@ -7,4 +7,8 @@
   <tbody>{% for r in rows %}<tr><td><a href="/support/inbox/{{ r.id }}">{{ r.username }}</a></td><td>{{ 'Answered' if r.from_staff else 'Waiting for reply' }}</td><td>{{ r.at }}</td></tr>
   {% else %}<tr><td colspan="3">No conversations.</td></tr>{% endfor %}</tbody>
 </table></div>
+<h2>Messages from visitors</h2>
+{% for t in tickets %}<div class="card review"><strong>{{ t.name }}</strong> · {{ t.reply_to }} · {{ t.created }} UTC<p class="body">{{ t.body }}</p>
+<form method="post" action="/support/tickets/{{ t.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="small-btn">Delete</button></form></div>
+{% else %}<p class="notice">None.</p>{% endfor %}
 {% endblock %}

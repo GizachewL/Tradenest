@@ -72,10 +72,10 @@
     <h2>Categories</h2>
     <p class="sub">Pick one to start.</p>
     <div class="grid three">
-      <a class="card link" href="#upload" data-category="app"><div class="emoji">📱</div><h3>Apps</h3><p>Mobile, desktop, games and tools.</p></a>
-      <a class="card link" href="#upload" data-category="web"><div class="emoji">🌐</div><h3>Websites</h3><p>Sites and web apps.</p></a>
-      <a class="card link" href="#upload" data-category="file"><div class="emoji">📁</div><h3>Files</h3><p>Documents and downloads.</p></a>
-      <a class="card link" href="#upload" data-category="video"><div class="emoji">🎬</div><h3>Videos</h3><p>Clips, lessons and demos.</p></a>
+      <a class="card link" href="/market?cat=digital"><div class="emoji">📱</div><h3>Apps</h3><p>Mobile, desktop, games and tools.</p></a>
+      <a class="card link" href="/market?cat=digital"><div class="emoji">🌐</div><h3>Websites</h3><p>Sites and web apps.</p></a>
+      <a class="card link" href="/market?cat=digital"><div class="emoji">📁</div><h3>Files</h3><p>Documents and downloads.</p></a>
+      <a class="card link" href="/market?cat=digital"><div class="emoji">🎬</div><h3>Videos</h3><p>Clips, lessons and demos.</p></a>
       <a class="card link" href="#library"><div class="emoji">📚</div><h3>Library</h3><p>Books, papers and guides.</p></a>
       <a class="card link" href="#chat"><div class="emoji">💬</div><h3>Chat</h3><p>Try the chat demo.</p></a>
     </div>
@@ -136,9 +136,9 @@
     <h2>Bookstore &amp; Library</h2>
     <p class="sub">Open contribution of books, papers and guides.</p>
     <div class="grid three">
-      <article class="card"><div class="emoji">📖</div><h3>Books</h3><p>Coming soon.</p></article>
-      <article class="card"><div class="emoji">📄</div><h3>Papers</h3><p>Coming soon.</p></article>
-      <article class="card"><div class="emoji">🧭</div><h3>Guides</h3><p>Coming soon.</p></article>
+      <a class="card link" href="/market?cat=books%7CBooks"><div class="emoji">📖</div><h3>Books</h3><p>Browse the market.</p></a>
+      <a class="card link" href="/market?cat=books%7CPapers%20%26%20guides"><div class="emoji">📄</div><h3>Papers</h3><p>Browse the market.</p></a>
+      <a class="card link" href="/market?cat=books%7CPapers%20%26%20guides"><div class="emoji">🧭</div><h3>Guides</h3><p>Browse the market.</p></a>
     </div>
   </div>
 </section>
@@ -152,22 +152,10 @@
 </section>
 
 <section id="upload">
-  <div class="wrap narrow">
-    <h2>Upload to the Hub</h2>
-    <p class="sub">Preview only: nothing is uploaded or stored yet.</p>
-    <form id="uploadForm" class="card">
-      <label for="title">Title</label><input id="title" type="text" required maxlength="120">
-      <label for="category">Category</label>
-      <select id="category" required><option value="">Select…</option><option value="app">App</option><option value="web">Website</option><option value="file">File</option><option value="video">Video</option><option value="book">Book</option></select>
-      <label for="level">Level</label>
-      <select id="level"><option>Everyone</option><option>Beginner</option></select>
-      <label for="description">Description</label><textarea id="description" rows="3" required></textarea>
-      <label for="fileInput">File</label>
-      <div id="uploadArea" class="drop"><input id="fileInput" type="file" multiple required><p>Choose files or drag them here</p></div>
-      <label class="check"><input id="agree" type="checkbox" required> I have the rights to share this content.</label>
-      <button class="btn" type="submit">Check submission</button>
-      <p id="uploadMessage" role="status" hidden></p>
-    </form>
+  <div class="wrap center">
+    <h2>Sell or upload</h2>
+    <p class="sub">List goods, services, rentals, jobs or swaps, and attach a file for your buyers.</p>
+    <p class="actions"><a class="btn" href="/market/sell">Create a listing</a></p>
   </div>
 </section>
 </main>

@@ -15,11 +15,13 @@ from pymongo.errors import DuplicateKeyError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from chats import create_chats
+from crypto import Box
 from db import Store, connect, stamp
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js", "chat.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -36,6 +38,10 @@ def create_app(database=None):
     secret = os.environ.get("SECRET_KEY") or (secrets.token_hex(32) if dev else None)
     if not secret:
         raise RuntimeError("Set SECRET_KEY.")
+    message_key = os.environ.get("MESSAGE_KEY") or (secrets.token_hex(32) if dev else None)
+    if not message_key:
+        raise RuntimeError("Set MESSAGE_KEY.")
+    box = Box(message_key)
     if database is None:
         if not os.environ.get("MONGODB_URI"):
             raise RuntimeError("Set MONGODB_URI.")
@@ -122,10 +128,10 @@ def create_app(database=None):
             else:
                 session.clear()
         if request.method == "POST":
-            if request.endpoint in ("market.sell", "market.edit"):
+            if request.endpoint in ("market.sell", "market.edit", "chats.thread"):
                 if not g.user:
                     return redirect(url_for("login"))
-                request.max_content_length = 21 * 1024 * 1024  # room for photos
+                request.max_content_length = 26 * 1024 * 1024  # room for photos and a file
             sent = request.form.get("csrf", "")
             if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
                 abort(400, "This form expired. Go back, reload the page and try again.")
@@ -157,7 +163,7 @@ def create_app(database=None):
 
     @app.errorhandler(413)
     def too_large(_):
-        return "That upload is too large. Use up to 4 photos of 5 MB each.", 413
+        return "That upload is too large. Each photo or file can be up to 5 MB.", 413
 
     def login_required(view):
         @wraps(view)
@@ -179,8 +185,10 @@ def create_app(database=None):
         return decorate
 
     market = create_market(store, {"login_required": login_required, "staff_required": staff_required,
-                                   "limited": limited, "audit": audit})
+                                   "limited": limited, "audit": audit, "box": box})
     app.register_blueprint(market)
+    chats = create_chats(store, box, {"login_required": login_required, "limited": limited})
+    app.register_blueprint(chats)
 
     # ----- public site -----
     @app.get("/")
@@ -302,8 +310,9 @@ def create_app(database=None):
             username=g.user["username"], created=g.user["created"], stage=STAGES[g.user["role"]],
             history=[{"at": e["at"], "action": e["action"]}
                      for e in db.audit.find({"$or": [{"target": uid}, {"actor": uid}]})],
-            support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": m["body"]}
+            support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": box.text(m["body"])}
                               for m in db.messages.find({"user_id": uid}).sort([("_id", 1)])],
+            chat_messages=chats.export(uid),
             marketplace=market.export(uid))
         response.headers["Content-Disposition"] = "attachment; filename=my-data.json"
         return response
@@ -311,6 +320,7 @@ def create_app(database=None):
     def remove_user(uid):
         """Delete an account with its listings, photos and support conversation."""
         market.forget(uid)
+        chats.forget(uid)
         db.messages.delete_many({"user_id": uid})
         db.users.delete_one({"id": uid})
 
@@ -334,7 +344,7 @@ def create_app(database=None):
         messages = list(db.messages.find({"user_id": uid}).sort([("_id", 1)]))
         senders = {u["id"]: u["username"] for u in
                    db.users.find({"id": {"$in": [m["sender_id"] for m in messages]}})}
-        return [{**m, "sender": senders.get(m["sender_id"])} for m in messages]
+        return [{**m, "body": box.text(m["body"]), "sender": senders.get(m["sender_id"])} for m in messages]
 
     def post_message(uid, from_staff):
         body = request.form.get("body", "").strip()
@@ -344,10 +354,20 @@ def create_app(database=None):
             flash("You have sent many messages. Try again in 15 minutes.")
         else:
             db.messages.insert_one({"user_id": uid, "sender_id": g.user["id"], "from_staff": from_staff,
-                                    "body": body, "at": stamp()})
+                                    "body": box.seal(body), "at": stamp()})
 
-    @app.get("/contact")
+    @app.route("/contact", methods=["GET", "POST"])
     def contact():
+        if request.method == "POST":  # for people without an account
+            name, reply_to, body = (request.form.get(k, "").strip() for k in ("name", "reply_to", "body"))
+            if not (1 <= len(name) <= 80 and 5 <= len(reply_to) <= 120 and 1 <= len(body) <= 2000):
+                flash("Add your name, a way to reply and a message.")
+            elif limited("contact", "", 5):
+                flash("Too many messages. Try again in 15 minutes.")
+            else:
+                store.insert("tickets", name=name, reply_to=reply_to, body=box.seal(body))
+                flash("Message sent. Support will reply using the contact you gave.")
+            return redirect(url_for("contact"))
         return render_template("contact.html", contact=os.environ.get("CONTACT_EMAIL"))
 
     @app.route("/support", methods=["GET", "POST"])
@@ -370,7 +390,15 @@ def create_app(database=None):
         rows = [{"id": uid, "username": users[uid], "at": m["at"], "from_staff": m["from_staff"]}
                 for uid, m in latest.items() if uid in users]
         rows.sort(key=lambda r: r["from_staff"])  # waiting first, newest first within each group
-        return render_template("inbox.html", rows=rows)
+        tickets = [{**t, "body": box.text(t["body"])} for t in db.tickets.find().sort([("id", -1)]).limit(100)]
+        return render_template("inbox.html", rows=rows, tickets=tickets)
+
+    @app.post("/support/tickets/<int:tid>/delete")
+    @staff_required(SUPPORT)
+    def delete_ticket(tid):
+        db.tickets.delete_many({"id": tid})
+        audit(f"deleted contact message #{tid}")
+        return redirect(url_for("inbox"))
 
     @app.route("/support/inbox/<int:uid>", methods=["GET", "POST"])
     @staff_required(SUPPORT)

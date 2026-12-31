@@ -6,6 +6,16 @@
   <p>Send us a private message. Only you and authorised support staff can read it.</p>
   {% if g.user %}<p class="actions"><a class="btn" href="/support">Message support</a></p>
   {% else %}<p class="actions"><a class="btn" href="/login">Log in to message us</a> <a class="btn ghost" href="/register">Sign up</a></p>{% endif %}
+  {% if not g.user %}
+  <h2>Or write without an account</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="name">Your name</label><input id="name" name="name" required maxlength="80">
+    <label for="reply_to">Email or phone for the reply</label><input id="reply_to" name="reply_to" required minlength="5" maxlength="120">
+    <label for="body">Message</label><textarea id="body" name="body" rows="4" required maxlength="2000"></textarea>
+    <button class="btn">Send</button>
+  </form>
+  {% endif %}
   {% if contact %}<p>Or email <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>{% endif %}
 </div>
 {% endblock %}

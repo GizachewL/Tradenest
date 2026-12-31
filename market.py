@@ -3,8 +3,8 @@ import io
 import math
 import re
 
-from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
-                   render_template, request, url_for)
+from flask import (Blueprint, Response, abort, flash, g, redirect,
+                   render_template, request, send_file, url_for)
 from PIL import Image, ImageOps
 from pymongo.errors import DuplicateKeyError
 
@@ -63,7 +63,7 @@ def create_market(store, tools):
     market = Blueprint("market", __name__, url_prefix="/market")
     login_required, staff_required = tools["login_required"], tools["staff_required"]
     limited, audit = tools["limited"], tools["audit"]
-    db = store.db
+    db, box = store.db, tools["box"]
 
     market.add_app_template_global(CATEGORIES, "CATEGORIES")
     market.add_app_template_global(CONDITIONS, "CONDITIONS")
@@ -156,7 +156,7 @@ def create_market(store, tools):
                                         "status": {"$in": ["requested", "accepted"]}})
         people = names([item["seller_id"]] + [r["buyer_id"] for r in reviews])
         return render_template("market/listing.html", item=item, reviews=reviews[:10], rating=rating,
-                               count=len(reviews), people=people, saved=saved, order=order,
+                               count=len(reviews), people=people, saved=saved, order=order, can_download=may_download(item),
                                moderator=is_moderator(), seller=db.users.find_one({"id": item["seller_id"]}, {"password": 0}))
 
     # ----- selling -----
@@ -194,6 +194,12 @@ def create_market(store, tools):
             tiers.append({"qty": qty, "price": price})
             last_qty, last_price = qty, price
         data.update(unit=form["unit"], moq=moq, lead_days=lead, tiers=tiers)
+        download = request.files.get("download")
+        if download and download.filename:
+            content = download.read(MAX_PHOTO_BYTES + 1)
+            if len(content) > MAX_PHOTO_BYTES:
+                raise ValueError("The file for buyers must be 5 MB or smaller.")
+            data["download"] = (download.filename[-100:], content)
         files = [f for f in request.files.getlist("photos") if f.filename]
         if len(files) > MAX_PHOTOS:
             raise ValueError(f"Add at most {MAX_PHOTOS} photos.")
@@ -201,6 +207,30 @@ def create_market(store, tools):
 
     def add_photos(lid, photos):
         return [store.insert("images", listing_id=lid, data=p)["id"] for p in photos]
+
+    def add_download(lid, download):
+        name, content = download
+        db.files.delete_many({"listing_id": lid})
+        row = store.insert("files", listing_id=lid, name=name, data=box.seal(content))
+        return {"file_id": row["id"], "file_name": name}
+
+    def may_download(item):
+        if not g.user:
+            return False
+        if g.user["id"] == item["seller_id"] or is_moderator():
+            return True
+        return bool(db.orders.find_one({"listing_id": item["id"], "buyer_id": g.user["id"],
+                                        "status": {"$in": ["accepted", "completed"]}}))
+
+    @market.get("/listing/<int:lid>/download")
+    @login_required
+    def download(lid):
+        item = get_listing(lid)
+        if not may_download(item):
+            abort(403)
+        row = db.files.find_one({"listing_id": lid}) or abort(404)
+        return send_file(io.BytesIO(box.open(row["data"])), mimetype="application/octet-stream",
+                         as_attachment=True, download_name=row["name"])
 
     @market.route("/sell", methods=["GET", "POST"])
     @login_required
@@ -215,9 +245,13 @@ def create_market(store, tools):
             except ValueError as error:
                 flash(str(error))
             else:
+                attached = data.pop("download", None)
                 item = store.insert("listings", seller_id=g.user["id"], seller_active=True,
                                     status="active", images=[], **data)
-                db.listings.update_one({"id": item["id"]}, {"$set": {"images": add_photos(item["id"], photos)}})
+                changes = {"images": add_photos(item["id"], photos)}
+                if attached:
+                    changes.update(add_download(item["id"], attached))
+                db.listings.update_one({"id": item["id"]}, {"$set": changes})
                 flash("Your listing is live.")
                 return redirect(url_for("market.listing", lid=item["id"]))
         return render_template("market/sell.html", item=None, form=request.form)
@@ -236,6 +270,9 @@ def create_market(store, tools):
             except ValueError as error:
                 flash(str(error))
             else:
+                attached = data.pop("download", None)
+                if attached:
+                    data.update(add_download(lid, attached))
                 if photos:  # new photos replace the old ones
                     db.images.delete_many({"listing_id": lid})
                     data["images"] = add_photos(lid, photos)
@@ -258,7 +295,7 @@ def create_market(store, tools):
         return redirect(url_for("market.listing", lid=lid))
 
     def erase_listing(lid):
-        for name in ("images", "favorites", "reports"):
+        for name in ("images", "files", "favorites", "reports"):
             db[name].delete_many({"listing_id": lid})
         db.orders.update_many({"listing_id": lid, "status": {"$in": ["requested", "accepted"]}},
                               {"$set": {"status": "cancelled"}})
@@ -426,7 +463,7 @@ def create_market(store, tools):
     # ----- used by account deletion, export and disabling -----
     trade_forget, trade_export = add_trade_routes(market, store, {
         "login_required": login_required, "limited": limited, "audit": audit,
-        "money": money, "cents": cents, "is_moderator": is_moderator})
+        "money": money, "cents": cents, "is_moderator": is_moderator, "box": box})
 
     def forget(uid):
         trade_forget(uid)

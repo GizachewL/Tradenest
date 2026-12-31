@@ -51,6 +51,10 @@ Photos are stored in MongoDB after being resized to at most 1200 pixels, so watc
 
 **Create a new Render service.** The earlier one runs Node; this one runs Python.
 
+## Chats and private messages
+
+Members can start private or group chats and attach files up to 5 MB. Sellers can attach a file that buyers download after an order is accepted. Message text and attached files are encrypted in the database with `MESSAGE_KEY`. **Never change or lose that key**, or old messages cannot be read. This is not end-to-end encryption.
+
 ## Admin stages
 
 | Stage | Can do |

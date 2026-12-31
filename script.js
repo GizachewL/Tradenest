@@ -17,32 +17,6 @@ function showView() {
 }
 window.addEventListener('hashchange', showView);
 
-// ===== Category shortcuts =====
-document.querySelectorAll('[data-category]').forEach(el =>
-  el.addEventListener('click', () => { $('category').value = el.dataset.category; }));
-
-// ===== Upload (preview only) =====
-const area = $('uploadArea'), fileInput = $('fileInput'), form = $('uploadForm'), message = $('uploadMessage');
-const describeFiles = () => {
-  const n = fileInput.files.length;
-  area.querySelector('p').textContent = n ? `${n} file(s) selected` : 'Choose files or drag them here';
-};
-fileInput.addEventListener('change', describeFiles);
-area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('dragover'); });
-area.addEventListener('dragleave', () => area.classList.remove('dragover'));
-area.addEventListener('drop', e => {
-  e.preventDefault();
-  area.classList.remove('dragover');
-  if (e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; describeFiles(); }
-});
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  form.reset();
-  describeFiles();
-  message.textContent = '✓ The form is complete. Uploading is not live yet, so nothing was sent.';
-  message.hidden = false;
-});
-
 // ===== Chat demo =====
 const KEY = 'tradenest_market_chats_v1';
 const msg = (sender, text, time, extra = {}) => ({ sender, text, time, own: sender === 'You', ...extra });

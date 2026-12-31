@@ -3,7 +3,7 @@
 {% block content %}
 {% if customer %}<p><a href="/support/inbox">← Inbox</a></p><h1>Chat with {{ customer.username }}</h1>
 {% else %}<h1>Support chat history</h1><p>Visible only to you and authorised support staff. Do not send passwords.</p>{% endif %}
-<div class="thread">
+<div class="thread" {% if not customer %}data-live{% endif %}>
 {% for m in messages %}
   <div class="row {{ 'own' if (m.from_staff == 1) == (customer is not none) else '' }}"><div class="bubble">
     <div class="sender">{% if customer %}{{ m.sender or 'Removed account' }}{% else %}{{ 'Support team' if m.from_staff else 'You' }}{% endif %}</div>
@@ -18,4 +18,5 @@
   <textarea id="body" name="body" rows="4" required maxlength="2000"></textarea>
   <button class="btn">Send</button>
 </form>
+<script src="/chat.js"></script>
 {% endblock %}

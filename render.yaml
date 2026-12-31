@@ -11,6 +11,8 @@ services:
         value: "3.13.5"
       - key: SECRET_KEY
         generateValue: true
+      - key: MESSAGE_KEY
+        generateValue: true
       - key: MONGODB_URI
         sync: false
       - key: OWNER_USERNAME

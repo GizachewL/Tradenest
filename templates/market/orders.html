@@ -13,6 +13,7 @@
     {% if o.note %}<p class="body">{{ o.note }}</p>{% endif %}
   {% elif o.seller_contact and o.status in ('accepted', 'completed') %}<p>Seller contact: {{ o.seller_contact }}</p>{% endif %}
 
+  {% if not selling and o.status in ('accepted', 'completed') %}<p><a href="/market/listing/{{ o.listing_id }}">Open listing and downloads</a></p>{% endif %}
   <form method="post" class="row-actions">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     {% if selling and o.status == 'requested' %}

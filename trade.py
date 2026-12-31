@@ -14,7 +14,7 @@ def add_trade_routes(market, store, tools):
     """Attach the routes to the marketplace blueprint and return (forget, export)."""
     db = store.db
     login_required, limited, audit = tools["login_required"], tools["limited"], tools["audit"]
-    money, cents, moderator = tools["money"], tools["cents"], tools["is_moderator"]
+    money, cents, moderator, box = tools["money"], tools["cents"], tools["is_moderator"], tools["box"]
     market.add_app_template_global(BUSINESS_TYPES, "BUSINESS_TYPES")
 
     def person(uid):
@@ -70,7 +70,7 @@ def add_trade_routes(market, store, tools):
         return row or store.insert("inquiries", messages=[], updated=stamp(), **key)
 
     def add_message(row, body):
-        messages = row["messages"][-199:] + [{"sender": g.user["id"], "body": body, "at": stamp()}]
+        messages = row["messages"][-199:] + [{"sender": g.user["id"], "body": box.seal(body), "at": stamp()}]
         db.inquiries.update_one({"id": row["id"]}, {"$set": {"messages": messages, "updated": stamp()}})
 
     def message_text():
@@ -115,6 +115,7 @@ def add_trade_routes(market, store, tools):
                 add_message(row, body)
             return redirect(url_for("market.thread", iid=iid))
         other = row["seller_id"] if g.user["id"] == row["buyer_id"] else row["buyer_id"]
+        row = {**row, "messages": [{**m, "body": box.text(m["body"])} for m in row["messages"]]}
         return render_template("market/thread.html", row=row, other=names([other]).get(other, "removed account"))
 
     # ----- requests for quotation -----
@@ -220,7 +221,8 @@ def add_trade_routes(market, store, tools):
         return {
             "requests": clean(db.rfqs.find({"buyer_id": uid})),
             "quotes_sent": clean(db.quotes.find({"seller_id": uid})),
-            "conversations": clean(db.inquiries.find({"$or": [{"buyer_id": uid}, {"seller_id": uid}]})),
+            "conversations": [{**c, "messages": [{**m, "body": box.text(m["body"])} for m in c["messages"]]}
+                              for c in clean(db.inquiries.find({"$or": [{"buyer_id": uid}, {"seller_id": uid}]}))],
         }
 
     return forget, export
