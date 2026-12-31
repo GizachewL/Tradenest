@@ -53,7 +53,7 @@ Photos are stored in MongoDB after being resized to at most 1200 pixels, so watc
 
 ## Chats and private messages
 
-Members can start private or group chats and attach files up to 5 MB. Sellers can attach a file that buyers download after an order is accepted. Message text and attached files are encrypted in the database with `MESSAGE_KEY`. **Never change or lose that key**, or old messages cannot be read. This is not end-to-end encryption.
+Members get private chats, groups and saved messages: replies, editing, delete for everyone, forwarding, reactions, pins, search, read ticks, typing and online status, photos, video, voice messages, files, stickers, location, contacts, polls, group management and blocking. The screen checks for news every 2.5 seconds. There are no calls or push notifications. Attachments are limited to 5 MB. Sellers can attach a file that buyers download after an order is accepted. Message text and attached files are encrypted in the database with `MESSAGE_KEY`. **Never change or lose that key**, or old messages cannot be read. This is not end-to-end encryption.
 
 ## Admin stages
 

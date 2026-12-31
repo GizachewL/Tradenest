@@ -77,7 +77,7 @@
       <a class="card link" href="/market?cat=digital"><div class="emoji">📁</div><h3>Files</h3><p>Documents and downloads.</p></a>
       <a class="card link" href="/market?cat=digital"><div class="emoji">🎬</div><h3>Videos</h3><p>Clips, lessons and demos.</p></a>
       <a class="card link" href="#library"><div class="emoji">📚</div><h3>Library</h3><p>Books, papers and guides.</p></a>
-      <a class="card link" href="#chat"><div class="emoji">💬</div><h3>Chat</h3><p>Try the chat demo.</p></a>
+      <a class="card link" href="#chat"><div class="emoji">💬</div><h3>Chat</h3><p>Talk privately or in groups.</p></a>
     </div>
   </div>
 </section>
@@ -94,40 +94,10 @@
 </section>
 
 <section id="chat" class="alt">
-  <div class="wrap">
+  <div class="wrap center">
     <h2>Chat</h2>
-    <p class="sub">A Telegram-style demo. Messages stay in your browser and are not sent to anyone.</p>
-    <div class="chat">
-      <aside class="chat-list" aria-label="Conversations">
-        <button class="chat-conv active" data-chat="hub"><span class="avatar">H</span>Hub Community</button>
-        <button class="chat-conv" data-chat="mind"><span class="avatar">M</span>Mind Summit</button>
-        <button class="chat-conv" data-chat="gebeta"><span class="avatar">ገ</span>Gebeta</button>
-      </aside>
-      <div class="chat-main">
-        <div class="chat-head"><strong id="chatTitle">Hub Community</strong><button id="clearChat" class="small-btn">Reset demo</button></div>
-        <div id="messagesArea" role="log" aria-live="polite"></div>
-        <div class="chat-input-area">
-          <div id="replyBar" class="reply-bar" hidden><span id="replyText"></span><button id="cancelReply" class="small-btn" aria-label="Cancel reply">✕</button></div>
-          <div id="attachMenu" class="attach-menu" hidden>
-            <button data-attach="photo">🖼️ Photo</button>
-            <button data-attach="video">🎬 Video</button>
-            <button data-attach="document">📄 Document</button>
-            <button data-attach="voice">🎤 Sample voice note</button>
-            <button data-attach="sticker">😊 Sticker</button>
-            <button data-attach="location">📍 Sample location</button>
-            <button data-attach="contact">👤 Sample contact</button>
-            <button data-attach="poll">📊 Poll</button>
-          </div>
-          <div class="compose">
-            <button id="attachBtn" class="icon-btn" aria-label="Attach" aria-expanded="false">📎</button>
-            <label class="sr-only" for="chatInput">Message</label>
-            <textarea id="chatInput" rows="1" placeholder="Message"></textarea>
-            <button id="sendBtn" class="btn" aria-label="Send">➤</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <input type="file" id="chatFileInput" hidden>
+    <p class="sub">Private chats and groups with photos, voice messages, files, polls and more.</p>
+    <p class="actions"><a class="btn" href="/chats">Open chats</a></p>
   </div>
 </section>
 

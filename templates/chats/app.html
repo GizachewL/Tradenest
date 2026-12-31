@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Chats{% endblock %}
+{% block width %}{% endblock %}
+{% block content %}
+<div class="tg" id="messenger" data-current="{{ current }}" data-csrf="{{ csrf_token() }}">
+  <aside class="tg-side">
+    <div class="tg-head">
+      <input id="chatSearch" type="search" placeholder="Search chats" aria-label="Search chats">
+      <button class="icon-btn" id="newChat" aria-label="New chat or group">✏️</button>
+    </div>
+    <form method="post" action="/chats"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="saved" value="1"><button class="tg-item">🔖 Saved messages</button></form>
+    <div id="chatList"></div>
+  </aside>
+  <section class="tg-main" aria-label="Conversation">
+    <p class="tg-empty" id="empty">Choose a chat, or press ✏️ to start one.</p>
+    <div id="room" hidden>
+      <div class="tg-head">
+        <button class="icon-btn tg-back" id="back" aria-label="Back to chats">←</button>
+        <div class="tg-title"><strong id="title"></strong><small id="status"></small></div>
+        <button class="icon-btn" id="findToggle" aria-label="Search in chat">🔍</button>
+        <button class="icon-btn" id="infoToggle" aria-label="Chat options">⋮</button>
+      </div>
+      <input id="find" type="search" placeholder="Search in this chat" aria-label="Search in this chat" hidden>
+      <button class="tg-pinned" id="pinned" hidden></button>
+      <div id="messages" role="log"></div>
+      <div class="tg-bar" id="context" hidden><span id="contextText"></span><button class="icon-btn" id="contextCancel" aria-label="Cancel">✕</button></div>
+      <div class="tg-panel" id="stickers" hidden>{% for s in stickers %}<button type="button" data-sticker="{{ s }}">{{ s }}</button>{% endfor %}</div>
+      <div class="tg-panel tg-attach" id="attach" hidden>
+        <button type="button" data-pick="image/*,video/*">🖼️ Photo or video</button>
+        <button type="button" data-pick="">📄 File</button>
+        <button type="button" id="sendLocation">📍 My location</button>
+        <button type="button" id="sendContact">👤 Contact</button>
+        <button type="button" id="sendPoll">📊 Poll</button>
+      </div>
+      <div class="tg-compose">
+        <button class="icon-btn" id="attachToggle" aria-label="Attach">📎</button>
+        <button class="icon-btn" id="stickerToggle" aria-label="Stickers">😊</button>
+        <textarea id="text" rows="1" maxlength="4000" placeholder="Message" aria-label="Message"></textarea>
+        <button class="icon-btn" id="voice" aria-label="Record voice message">🎤</button>
+        <button class="btn" id="send" aria-label="Send">➤</button>
+      </div>
+      <input type="file" id="file" hidden>
+    </div>
+  </section>
+</div>
+<dialog id="dialog" class="tg-dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><button class="small-btn" id="dialogClose">Close</button></dialog>
+<template id="newForm">
+  <form method="post" action="/chats">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="usernames">Username(s), separated by commas</label><input id="usernames" name="usernames" required maxlength="1500">
+    <label for="name">Group name (leave empty for a private chat)</label><input id="name" name="name" maxlength="40">
+    <button class="btn">Start</button>
+  </form>
+</template>
+<script type="application/json" id="reactions">{{ reactions|tojson }}</script>
+<script src="/messenger.js"></script>
+{% endblock %}

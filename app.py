@@ -21,7 +21,7 @@ from db import Store, connect, stamp
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js", "chat.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -128,7 +128,7 @@ def create_app(database=None):
             else:
                 session.clear()
         if request.method == "POST":
-            if request.endpoint in ("market.sell", "market.edit", "chats.thread"):
+            if request.endpoint in ("market.sell", "market.edit", "chats.send"):
                 if not g.user:
                     return redirect(url_for("login"))
                 request.max_content_length = 26 * 1024 * 1024  # room for photos and a file
@@ -148,12 +148,12 @@ def create_app(database=None):
     @app.after_request
     def security_headers(response):
         response.headers.update({
-            "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; media-src blob:; "
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
                                        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
-            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Permissions-Policy": "camera=(), microphone=(self), geolocation=(self)",
         })
         if not dev:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"

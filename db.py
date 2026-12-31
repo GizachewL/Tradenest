@@ -42,6 +42,8 @@ class Store:
         d.chats.create_index("members")
         d.chat_messages.create_index([("chat_id", 1), ("id", -1)])
         d.attachments.create_index("id", unique=True)
+        d.chat_state.create_index([("chat_id", 1), ("user_id", 1)], unique=True)
+        d.blocks.create_index([("user_id", 1), ("blocked", 1)], unique=True)
         d.files.create_index("listing_id")
         d.reports.create_index([("listing_id", 1), ("reporter_id", 1)], unique=True)
 

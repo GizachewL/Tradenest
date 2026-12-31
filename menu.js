@@ -22,7 +22,7 @@
     const list = [
       ['Discover', [['Home', '/#home'], ['Vision', '/#vision'], ['Categories', '/#categories']]],
       ['Work', [['Projects', '/#projects'], github]],
-      ['Connect & share', [...(session?.user ? [['My chats', '/chats']] : []), ['Chat demo', '/#chat'], ['Sell or upload', '/#upload']]],
+      ['Connect & share', [['Chats', session?.user ? '/chats' : '/#chat'], ['Sell or upload', '/#upload']]],
       ['Learn', [['Library', '/#library']]],
       ['Marketplace', session
         ? [['Browse market', '/market'], ['Suppliers', '/market/suppliers'], ['Requests for quotation', '/market/rfq'], ['Sell something', '/market/sell'],
