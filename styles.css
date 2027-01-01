@@ -251,17 +251,34 @@ footer{padding-bottom:76px}
 #signInPrompt{margin:auto;padding:24px 20px;max-width:min(360px,90vw);border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--text);text-align:center}
 .feed-wrap{margin-top:16px}
 
-/* Home, Help & Support, Log in, About */
-.toplinks{display:flex;gap:4px;margin-left:auto}
-.toplinks a{padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:600;white-space:nowrap}
-.toplinks a:hover{background:var(--alt)}
+/* Green top bar: Home, About, Login, Help & Support */
+.topbar{background:#367c39;border:0;color:#fff;box-shadow:0 2px 8px rgb(0 0 0/.18)}
+.topbar .brand,.topbar .icon-btn{color:#fff}
+.topbar .icon-btn{background:transparent;border-color:rgb(255 255 255/.35)}
+.topbar .logo{background:#fff;color:#367c39}
+.topbar :focus-visible{outline-color:#fff}
+.toplinks{display:flex;gap:6px;align-items:center;margin-left:auto}
+.toplinks>a,.helpmenu summary{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;color:#fff;text-decoration:none;white-space:nowrap;cursor:pointer}
+.toplinks>a:hover{background:rgb(255 255 255/.15)}
+.toplinks .strong{font-weight:700}
+.helpmenu{position:relative}
+.helpmenu summary{list-style:none;background:#fff;color:#2b6a2e;font-weight:700}
+.helpmenu summary::-webkit-details-marker{display:none}
+.helpmenu summary::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:4px}
+.helpmenu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;min-width:220px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 10px 24px rgb(0 0 0/.25)}
+.helpmenu>div a{padding:9px 12px;border-radius:6px;color:var(--text);text-decoration:none}
+.helpmenu>div a:hover{background:var(--alt)}
 .bar #themeToggle{order:3}
-@media (max-width:700px){
+@media (max-width:760px){
   .bar #themeToggle{margin-left:auto}
-  .toplinks{order:4;width:100%;margin:0;justify-content:space-between;padding-bottom:4px}
-  .toplinks a{padding:6px 2px;font-size:.86rem}
+  .toplinks{order:4;width:100%;margin:0;gap:2px;justify-content:space-between;padding-bottom:8px}
+  .toplinks>a,.helpmenu summary{padding:6px 3px;gap:3px;font-size:.8rem}
+  .toplinks svg{width:14px;height:14px}
+  .bar{padding-left:10px;padding-right:10px}
+  .helpmenu summary::after{border-width:3px}
   html{scroll-padding-top:112px}
-  .tg{height:calc(100dvh - 212px)}
+  .tg{height:calc(100dvh - 224px)}
 }
+@media (max-width:379px){.toplinks svg{display:none}}
 body:has(.tg) footer{display:none}
-@media (min-width:701px){.tg{height:calc(100dvh - 170px)}}
+@media (min-width:761px){.tg{height:calc(100dvh - 176px)}}

@@ -6,12 +6,12 @@ from reportlab.platypus import ListFlowable, ListItem, Paragraph, SimpleDocTempl
 
 SECTIONS = [
     ("1. Getting around", [
-        "The top of every page has <b>Home</b>, <b>Help &amp; Support</b>, <b>Log in</b> and <b>About</b>.",
+        "The green bar at the top has <b>Home</b>, <b>About</b>, <b>Login</b> and the <b>Help &amp; Support</b> list.",
         "The three-line button opens the <b>Menu</b>. Use its search box to find a page.",
         "The sun or moon button switches between light and dark.",
         "The round chat button at the lower right opens your chats and shows how many messages are unread."]),
     ("2. Your account", [
-        "To sign up, press <b>Log in</b>, then <b>Sign up</b>. Choose a username of 3 to 30 letters, numbers or underscores.",
+        "To sign up, press <b>Login</b>, then <b>Sign up</b>. Choose a username of 3 to 30 letters, numbers or underscores.",
         "Use a password of at least 10 characters that is hard to guess, and choose what you are, such as supplier, manufacturer or buyer.",
         "Under Menu, <b>My profile</b>, you can add a shop name, contact information and your shop location on a map. All are optional.",
         "Contact information is shown to signed-in members only if you tick the box. A shop map location is public.",

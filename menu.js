@@ -14,6 +14,11 @@
   });
   labelTheme();
 
+  // The Help & Support list closes when you click elsewhere or press Escape.
+  const help = document.querySelector('.helpmenu');
+  document.addEventListener('click', e => { if (help && !help.contains(e.target)) help.open = false; });
+  document.addEventListener('keydown', e => { if (help && e.key === 'Escape') help.open = false; });
+
   const menu = $('menu'), toggle = $('menuToggle'), search = $('menuSearch'), nav = menu.querySelector('nav');
   let session = null; // stays null on a static host, where there are no accounts
 
@@ -125,7 +130,11 @@
     fetch('/api/session').then(r => r.ok ? r.json() : null)
       .then(data => { session = data;
         const account = $('accountLink');
-        if (account && data?.user) { account.textContent = 'My account'; account.href = '/account'; }
+        if (account && data?.user) {
+          account.querySelector('span').textContent = 'Account';
+          account.href = '/account';
+          $('historyLink').hidden = false;
+        }
         if (menu.open) draw();
         floatingChat();
       }).catch(() => {});
