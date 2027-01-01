@@ -193,7 +193,7 @@ def create_market(store, tools):
                 raise ValueError("Each bulk price needs a larger quantity and a lower price than the one before.")
             tiers.append({"qty": qty, "price": price})
             last_qty, last_price = qty, price
-        data.update(unit=form["unit"], moq=moq, lead_days=lead, tiers=tiers)
+        data.update(unit=form["unit"], moq=moq, lead_days=lead, tiers=tiers, private_file=bool(form.get("private_file")))
         download = request.files.get("download")
         if download and download.filename:
             content = download.read(MAX_PHOTO_BYTES + 1)
@@ -279,7 +279,7 @@ def create_market(store, tools):
                 db.listings.update_one({"id": lid, "status": {"$ne": "removed"}}, {"$set": data})
                 flash("Listing updated.")
                 return redirect(url_for("market.listing", lid=lid))
-        saved = {**item, "cat": f"{item['category']}|{item['type']}", "price": f"{item['price'] / 100:.2f}"}
+        saved = {**item, "private_file": item.get("private_file", True), "cat": f"{item['category']}|{item['type']}", "price": f"{item['price'] / 100:.2f}"}
         for n, tier in enumerate(item.get("tiers", []), 1):
             saved.update({f"tier_qty{n}": tier["qty"], f"tier_price{n}": f"{tier['price'] / 100:.2f}"})
         return render_template("market/sell.html", item=item, form=request.form or saved)

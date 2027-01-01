@@ -103,6 +103,10 @@ def create_library(store, box, tools):
             if listing["seller_id"] != me() and not moderator() and (
                     listing["status"] == "removed" or not listing.get("seller_active")):
                 abort(404)
+            # A private file is closed to everyone but the seller, moderators and accepted buyers.
+            if (listing.get("private_file", True) and listing["seller_id"] != me() and not moderator()
+                    and not may_download("l", {"id": item_id, "owner_id": listing["seller_id"]})):
+                abort(403)
             stored = db.files.find_one({"listing_id": item_id}) or abort(404)
             data = box.open(stored["data"])
             kind, mime = sniff(stored["name"], data)
