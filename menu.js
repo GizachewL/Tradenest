@@ -18,11 +18,10 @@
   let session = null; // stays null on a static host, where there are no accounts
 
   function groups() {
-    const github = ['GitHub profile ↗', 'https://github.com/GizachewL'];
     const list = [
       ...(session?.user ? [['My items', [['My cart', '/market/cart'], ['Favorites', '/market/saved']]]] : []),
       ['Discover', [['Home', '/#home'], ['Vision', '/#vision'], ['Categories', '/#categories']]],
-      ['Work', [['Projects', '/#projects'], github]],
+      ['Work', [['Projects', '/#projects']]],
       ['Connect & share', [...(session ? [['Digital library', '/library']] : []), ['Chats', session?.user ? '/chats' : '/#chat'], ['Sell or upload', '/#upload']]],
       ['Learn', [['Library', '/#library']]],
       ['Marketplace', session
@@ -32,7 +31,6 @@
         : [['Market', '/#market']]]
     ];
     if (!session) {
-      list.push(['Support', [['Contact us', github[1]]]]);
       // Relative anchors also work when the site lives in a sub-folder or a local file.
       return list.map(([title, links]) => [title, links.map(([text, href]) => [text, href.replace(/^\//, '')])]);
     }
@@ -79,7 +77,6 @@
         a.className = 'menu-link';
         a.textContent = text;
         a.href = href;
-        if (href.startsWith('https:')) { a.target = '_blank'; a.rel = 'noopener'; }
         group.append(a);
       });
       nav.append(group);
