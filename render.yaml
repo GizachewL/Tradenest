@@ -12,6 +12,8 @@ services:
         value: "3.13.5"
       - key: SECRET_KEY
         generateValue: true
+      - key: ADMIN_MANUAL_KEY
+        sync: false
       - key: MESSAGE_KEY
         generateValue: true
       - key: MONGODB_URI

@@ -1,6 +1,7 @@
 """TradeNest: public site, accounts, support chat, admin and marketplace on Flask + MongoDB."""
 import hashlib
 import hmac
+import io
 import os
 import re
 import secrets
@@ -9,7 +10,8 @@ from functools import wraps
 from pathlib import Path
 
 import click
-from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+from cryptography.exceptions import InvalidTag
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, send_file,
                    request, send_from_directory, session, url_for)
 from pymongo.errors import DuplicateKeyError
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -452,6 +454,16 @@ def create_app(database=None):
     @staff_required(SUPPORT)
     def admin():
         return admin_page()
+
+    @app.get("/admin/manual.pdf")
+    @staff_required(SUPPORT)
+    def admin_manual():
+        # The repository is public, so only an encrypted copy is kept there. The key is a server setting.
+        try:
+            pdf = Box(os.environ["ADMIN_MANUAL_KEY"]).open((ROOT / "admin_manual.bin").read_bytes())
+        except (KeyError, OSError, InvalidTag):
+            abort(404)
+        return send_file(io.BytesIO(pdf), mimetype="application/pdf", download_name="admin-manual.pdf")
 
     @app.post("/admin/users/<int:uid>/<action>")
     @staff_required(MANAGER)
