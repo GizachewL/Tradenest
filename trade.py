@@ -4,10 +4,21 @@ import re
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from pymongo.errors import DuplicateKeyError
 
-from categories import CATEGORIES, CURRENCIES, UNITS
+import faq
+from categories import BUSINESS_TYPES, CATEGORIES, CURRENCIES, UNITS
 from db import stamp
 
-BUSINESS_TYPES = ["Individual seller", "Manufacturer", "Wholesaler", "Retailer", "Service provider", "Farmer or cooperative"]
+
+def map_point(text):
+    """[latitude, longitude] from plain numbers or a pasted OpenStreetMap or Google Maps link."""
+    number = r"(-?\d{1,3}(?:\.\d+)?)"
+    for pattern in (rf"mlat={number}&mlon={number}", rf"#map=\d+/{number}/{number}", rf"{number}\s*,\s*{number}"):
+        found = re.search(pattern, text)
+        if found:
+            lat, lon = float(found[1]), float(found[2])
+            if -90 <= lat <= 90 and -180 <= lon <= 180:
+                return [round(lat, 5), round(lon, 5)]
+    return None
 
 
 def add_trade_routes(market, store, tools):
@@ -15,7 +26,10 @@ def add_trade_routes(market, store, tools):
     db = store.db
     login_required, limited, audit = tools["login_required"], tools["limited"], tools["audit"]
     money, cents, moderator, box = tools["money"], tools["cents"], tools["is_moderator"], tools["box"]
-    market.add_app_template_global(BUSINESS_TYPES, "BUSINESS_TYPES")
+    for name, value in (("BUSINESS_TYPES", BUSINESS_TYPES), ("listing_questions", faq.listing_questions),
+                        ("SUPPLIER_QUESTIONS", faq.SUPPLIER), ("QUOTE_QUESTIONS", faq.QUOTE),
+                        ("ASSET_QUESTIONS", faq.ASSET), ("SUPPORT_QUESTIONS", faq.SUPPORT)):
+        market.add_app_template_global(value, name)
 
     def person(uid):
         return db.users.find_one({"id": uid}, {"password": 0})
@@ -47,7 +61,7 @@ def add_trade_routes(market, store, tools):
         items = list(db.listings.find({"seller_id": uid, "status": "active", "seller_active": True}).sort([("id", -1)]))
         reviews = list(db.reviews.find({"seller_id": uid}))
         rating = sum(r["rating"] for r in reviews) / len(reviews) if reviews else None
-        if not items and not user.get("company") and not (g.user and g.user["id"] == uid):
+        if not items and not user.get("company") and not g.user:
             abort(404)
         return render_template("market/supplier.html", s=user, items=items, rating=rating, count=len(reviews))
 
@@ -56,10 +70,20 @@ def add_trade_routes(market, store, tools):
     def profile():
         if request.method == "POST":
             kind = request.form.get("business_type")
+            website, where = field("website", 120), field("map", 300)
+            point = map_point(where)
+            if where and not point:
+                flash("The map location was not understood. Use the button, or paste numbers like 9.0108, 38.7613.")
+                return redirect(url_for("market.profile"))
+            if website and not re.match(r"https?://[^\s]+$", website):
+                flash("A website address starts with http:// or https://")
+                return redirect(url_for("market.profile"))
             db.users.update_one({"id": g.user["id"]}, {"$set": {
                 "company": field("company", 80), "place": field("place", 80), "about": field("about", 1000),
-                "business_type": kind if kind in BUSINESS_TYPES else BUSINESS_TYPES[0]}})
-            flash("Supplier profile saved.")
+                "business_type": kind if kind in BUSINESS_TYPES else BUSINESS_TYPES[0],
+                "phone": field("phone", 30), "email": field("email", 100), "other_contact": field("other_contact", 100),
+                "website": website, "show_contact": bool(request.form.get("show_contact")), "point": point}})
+            flash("Profile saved.")
             return redirect(url_for("market.supplier", uid=g.user["id"]))
         return render_template("market/profile.html", s=g.user)
 
@@ -164,7 +188,10 @@ def add_trade_routes(market, store, tools):
                 query["seller_id"] = g.user["id"]
             quotes = list(db.quotes.find(query).sort([("price", 1)]))
         people = names([row["buyer_id"]] + [q["seller_id"] for q in quotes])
-        return render_template("market/rfq.html", r=row, quotes=quotes, people=people, moderator=moderator())
+        sellers = [q["seller_id"] for q in quotes]
+        usernames = {u["id"]: u["username"] for u in db.users.find({"id": {"$in": sellers}})}
+        return render_template("market/rfq.html", r=row, quotes=quotes, people=people, moderator=moderator(),
+                               buyer=person(row["buyer_id"]), usernames=usernames)
 
     @market.post("/rfq/<int:rid>/quote")
     @login_required

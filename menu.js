@@ -22,11 +22,11 @@
     const list = [
       ['Discover', [['Home', '/#home'], ['Vision', '/#vision'], ['Categories', '/#categories']]],
       ['Work', [['Projects', '/#projects'], github]],
-      ['Connect & share', [['Chats', session?.user ? '/chats' : '/#chat'], ['Sell or upload', '/#upload']]],
+      ['Connect & share', [...(session ? [['Digital library', '/library']] : []), ['Chats', session?.user ? '/chats' : '/#chat'], ['Sell or upload', '/#upload']]],
       ['Learn', [['Library', '/#library']]],
       ['Marketplace', session
         ? [['Browse market', '/market'], ['Suppliers', '/market/suppliers'], ['Requests for quotation', '/market/rfq'], ['Sell something', '/market/sell'],
-          ...(session.user ? [['Messages', '/market/messages'], ['Supplier profile', '/market/profile'], ['My listings', '/market/mine'], ['My orders', '/market/orders'], ['Saved items', '/market/saved']] : []),
+          ...(session.user ? [['Messages', '/market/messages'], ['My profile', '/market/profile'], ['My listings', '/market/mine'], ['My orders', '/market/orders'], ['Saved items', '/market/saved']] : []),
           ['Marketplace rules', '/terms']]
         : [['Market', '/#market']]]
     ];
@@ -38,11 +38,12 @@
     const support = [['Contact us', '/contact']];
     if (session.user) support.push(['Support chat history', '/support']);
     list.push(['Support', support]);
-    list.push(['Account', session.user
-      ? [['My account', '/account'], ['Privacy', '/privacy'], ['Log out', '/logout']]
-      : [['Log in', '/login'], ['Sign up', '/register'], ['Privacy', '/privacy']]]);
+    if (!session.user) list.push(['Account', [['Log in', '/login'], ['Sign up', '/register'], ['Privacy', '/privacy']]]);
     if (session.role >= 1) list.push(['Admin', [['Admin page', '/admin'], ['Support inbox', '/support/inbox'],
       ...(session.role >= 2 ? [['Reported listings', '/market/reports']] : [])]]);
+    // Log out and account deletion stay folded away here until Settings is opened.
+    if (session.user) list.push(['Settings', [['My account', '/account'], ['My profile', '/market/profile'],
+      ['Privacy', '/privacy'], ['Log out', '/logout'], ['Delete account', '/account/delete']]]);
     return list;
   }
 
@@ -65,9 +66,11 @@
     groups().forEach(([title, links]) => {
       const matching = links.filter(([text]) => text.toLowerCase().includes(q));
       if (!matching.length) return;
-      const group = document.createElement('div'), heading = document.createElement('h2');
+      const folded = title === 'Settings';
+      const group = document.createElement(folded ? 'details' : 'div'), heading = document.createElement(folded ? 'summary' : 'h2');
       group.className = 'group';
-      heading.textContent = title;
+      heading.textContent = folded ? '⚙️ Settings' : title;
+      if (folded && q) group.open = true;
       group.append(heading);
       matching.forEach(([text, href]) => {
         if (href === '/logout') return group.append(logoutForm());
@@ -95,9 +98,34 @@
     if (e.target.closest('a') || (e.target === menu && e.clientX > menu.getBoundingClientRect().right)) menu.close();
   });
 
+  // Chat button at the lower right of every page except the chat screen itself.
+  function floatingChat() {
+    if (!session || location.pathname.startsWith('/chats')) return;
+    const link = document.createElement('a'), count = document.createElement('span');
+    link.className = 'fab';
+    link.href = session.user ? '/chats' : '/login';
+    link.textContent = '💬';
+    link.setAttribute('aria-label', 'Chats');
+    count.className = 'badge';
+    count.hidden = true;
+    link.append(count);
+    document.body.append(link);
+    if (!session.user) return;
+    const check = () => {
+      if (document.hidden) return;
+      fetch('/chats/api/unread', { redirect: 'error' }).then(r => r.ok ? r.json() : null).then(data => {
+        if (!data) return;
+        count.textContent = data.unread;
+        count.hidden = !data.unread;
+      }).catch(() => {});
+    };
+    check();
+    setInterval(check, 20000);
+  }
+
   if (location.protocol.startsWith('http')) {
     fetch('/api/session').then(r => r.ok ? r.json() : null)
-      .then(data => { session = data; if (menu.open) draw(); }).catch(() => {});
+      .then(data => { session = data; if (menu.open) draw(); floatingChat(); }).catch(() => {});
   }
 })();
 

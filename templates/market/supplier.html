@@ -1,13 +1,31 @@
 {% extends "base.html" %}
 {% from "market/_cats.html" import cards %}
+{% from "_faq.html" import chat_button %}
 {% block title %}{{ s.company or s.username }}{% endblock %}
 {% block width %}{% endblock %}
 {% block content %}
 <h1>{{ s.company or s.username }}</h1>
-<p>{{ s.business_type or 'Seller' }}{% if s.place %} · {{ s.place }}{% endif %} · Member since {{ s.created[:10] }} · {% if rating %}★ {{ '%.1f'|format(rating) }} ({{ count }}){% else %}No reviews yet{% endif %}</p>
+<p>{{ s.business_type or 'Member' }}{% if s.place %} · {{ s.place }}{% endif %} · Member since {{ s.created[:10] }} · {% if rating %}★ {{ '%.1f'|format(rating) }} ({{ count }}){% else %}No reviews yet{% endif %}</p>
 <p class="notice">Profile details are written by the seller and have not been verified.</p>
 {% if s.about %}<p class="body">{{ s.about }}</p>{% endif %}
 {% if g.user and g.user.id == s.id %}<p><a href="/market/profile">Edit my profile</a></p>{% endif %}
+{% if s.show_contact and (s.phone or s.email or s.other_contact or s.website) %}
+<h2>Contact information</h2>
+{% if g.user %}<div class="card">
+  {% if s.phone %}<p>📞 <a href="tel:{{ s.phone }}">{{ s.phone }}</a></p>{% endif %}
+  {% if s.email %}<p>✉️ <a href="mailto:{{ s.email }}">{{ s.email }}</a></p>{% endif %}
+  {% if s.other_contact %}<p>💬 {{ s.other_contact }}</p>{% endif %}
+  {% if s.website %}<p>🌐 <a href="{{ s.website }}" rel="nofollow noopener noreferrer" target="_blank">{{ s.website }}</a></p>{% endif %}
+</div>{% else %}<p><a href="/login">Log in to see contact information</a></p>{% endif %}
+{% endif %}
+{% if s.point %}
+<h2>Shop location</h2>
+{% set lat, lon = s.point[0], s.point[1] %}
+<iframe class="map" title="Map of the shop location" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
+  src="https://www.openstreetmap.org/export/embed.html?bbox={{ lon - 0.006 }}%2C{{ lat - 0.004 }}%2C{{ lon + 0.006 }}%2C{{ lat + 0.004 }}&amp;layer=mapnik&amp;marker={{ lat }}%2C{{ lon }}"></iframe>
+<p><a href="https://www.openstreetmap.org/?mlat={{ lat }}&amp;mlon={{ lon }}#map=17/{{ lat }}/{{ lon }}" target="_blank" rel="noopener noreferrer">Open larger map</a></p>
+{% endif %}
+{% if g.user and g.user.id != s.id %}{{ chat_button(s, 'profile:' ~ s.id, SUPPLIER_QUESTIONS) }}{% endif %}
 <h2>Products</h2>
 {% if items %}{{ cards(items) }}{% else %}<p class="notice">No active listings.</p>{% endif %}
 {% endblock %}

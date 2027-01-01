@@ -217,7 +217,7 @@
     replyTo = editing = null;
     $('context').hidden = true;
   }
-  const hidePanels = () => { $('attach').hidden = true; $('stickers').hidden = true; };
+  const hidePanels = () => { ['attach', 'stickers', 'faq'].forEach(id => { $(id).hidden = true; }); };
   async function send(values) {
     hidePanels();
     if (replyTo) values.reply_to = replyTo;
@@ -248,6 +248,12 @@
       fetch(`/chats/api/${current}/typing`, { method: 'POST', body }).catch(() => {});
     }
   });
+  $('faqToggle').addEventListener('click', () => { const show = $('faq').hidden; hidePanels(); $('faq').hidden = !show; });
+  document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
+    hidePanels();
+    $('text').value = b.textContent;
+    $('text').focus();
+  }));
   $('contextCancel').addEventListener('click', clearContext);
   $('attachToggle').addEventListener('click', () => { const show = $('attach').hidden; hidePanels(); $('attach').hidden = !show; });
   $('stickerToggle').addEventListener('click', () => { const show = $('stickers').hidden; hidePanels(); $('stickers').hidden = !show; });
@@ -320,8 +326,31 @@
   });
   $('newChat').addEventListener('click', () => dialog('New chat or group', $('newForm').content.cloneNode(true)));
   $('dialogClose').addEventListener('click', close);
-  $('chatSearch').addEventListener('input', drawList);
+  let searching = 0;
+  $('chatSearch').addEventListener('input', async () => {
+    drawList();
+    const q = $('chatSearch').value.trim(), turn = ++searching;
+    let found = [];
+    if (q.length >= 2) {
+      try { found = (await get('/chats/api/people?q=' + encodeURIComponent(q))).people; } catch {}
+    }
+    if (turn !== searching) return;
+    const nodes = found.map(p => {
+      const item = button('', () => {
+        const form = $('startChat');
+        form.elements.usernames.value = p.username;
+        form.submit();
+      }, 'tg-item');
+      const text = el('span', 'tg-text');
+      text.append(el('strong', '', '@' + p.username), el('small', '', [p.company, p.type].filter(Boolean).join(' · ')));
+      item.append(el('span', 'avatar', p.username[0].toUpperCase()), text);
+      return item;
+    });
+    if (nodes.length) nodes.unshift(el('div', 'tg-day', 'People'));
+    $('people').replaceChildren(...nodes);
+  });
 
   open(current);
+  if (app.dataset.draft) $('text').value = app.dataset.draft;
   setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 2500);
 })();

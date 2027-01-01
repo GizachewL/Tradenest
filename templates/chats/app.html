@@ -2,14 +2,16 @@
 {% block title %}Chats{% endblock %}
 {% block width %}{% endblock %}
 {% block content %}
-<div class="tg" id="messenger" data-current="{{ current }}" data-csrf="{{ csrf_token() }}">
+<div class="tg" id="messenger" data-current="{{ current }}" data-draft="{{ draft }}" data-csrf="{{ csrf_token() }}">
   <aside class="tg-side">
     <div class="tg-head">
-      <input id="chatSearch" type="search" placeholder="Search chats" aria-label="Search chats">
+      <input id="chatSearch" type="search" placeholder="Search chats or people" aria-label="Search chats or people">
       <button class="icon-btn" id="newChat" aria-label="New chat or group">✏️</button>
     </div>
     <form method="post" action="/chats"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="saved" value="1"><button class="tg-item">🔖 Saved messages</button></form>
     <div id="chatList"></div>
+    <div id="people"></div>
+    <form method="post" action="/chats" id="startChat" hidden><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="usernames"></form>
   </aside>
   <section class="tg-main" aria-label="Conversation">
     <p class="tg-empty" id="empty">Choose a chat, or press ✏️ to start one.</p>
@@ -32,9 +34,14 @@
         <button type="button" id="sendContact">👤 Contact</button>
         <button type="button" id="sendPoll">📊 Poll</button>
       </div>
+      <div class="tg-panel" id="faq" hidden>
+        <strong>Questions</strong>{% for q in ask %}<button type="button" data-quick>{{ q }}</button>{% endfor %}
+        <strong>Answers</strong>{% for q in replies %}<button type="button" data-quick>{{ q }}</button>{% endfor %}
+      </div>
       <div class="tg-compose">
         <button class="icon-btn" id="attachToggle" aria-label="Attach">📎</button>
         <button class="icon-btn" id="stickerToggle" aria-label="Stickers">😊</button>
+        <button class="icon-btn" id="faqToggle" aria-label="Common messages">❓</button>
         <textarea id="text" rows="1" maxlength="4000" placeholder="Message" aria-label="Message"></textarea>
         <button class="icon-btn" id="voice" aria-label="Record voice message">🎤</button>
         <button class="btn" id="send" aria-label="Send">➤</button>

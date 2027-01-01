@@ -18,6 +18,9 @@ CATEGORIES = {
     "jobs": ("💼", "Jobs", ["Full time", "Part time", "Freelance", "Internship"]),
     "other": ("📦", "Everything else", ["Pets", "Antiques", "Other"]),
 }
+BUSINESS_TYPES = ["Individual buyer", "Individual seller", "Supplier", "Manufacturer", "Wholesaler", "Distributor",
+                  "Retailer", "Importer or exporter", "Trader or broker", "Service provider", "Farmer or cooperative",
+                  "Artisan or craft maker", "Contractor", "Company or organization", "NGO or government", "Other"]
 CONDITIONS = ["New", "Like new", "Used", "For parts", "Not applicable"]
 CURRENCIES = ["ETB", "KES", "USD", "EUR"]
 UNITS = ["piece", "set", "pair", "box", "kg", "quintal", "tonne", "litre", "metre", "square metre", "hour", "day", "month", "job"]

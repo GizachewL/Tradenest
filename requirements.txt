@@ -2,4 +2,5 @@ Flask>=3.1,<4
 pymongo>=4.9,<5
 gunicorn>=23
 Pillow>=11
+pypdfium2>=4.30,<6
 cryptography>=42

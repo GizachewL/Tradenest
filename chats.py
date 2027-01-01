@@ -4,8 +4,10 @@ import json
 import re
 import time
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
+from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request, send_file, session,
+                   url_for)
 
+import faq
 from db import stamp
 from market import clean_photo
 
@@ -105,7 +107,8 @@ def create_chats(store, box, tools):
     @login_required
     def index():
         if request.method == "GET":
-            return render_template("chats/app.html", current=0, stickers=STICKERS, reactions=REACTIONS)
+            return render_template("chats/app.html", current=0, stickers=STICKERS, reactions=REACTIONS,
+                                   ask=faq.ASK, replies=faq.REPLIES, draft="")
         if request.form.get("saved"):
             found = db.chats.find_one({"members": me(), "saved": True})
             chat = found or store.insert("chats", name="", members=[me()], saved=True, creator=me(),
@@ -117,25 +120,62 @@ def create_chats(store, box, tools):
         group = request.form.get("name", "").strip()[:40]
         if not others:
             flash("No matching member found. Check the username.")
-        elif limited("newchat", str(me()), 10):
-            flash("You have started many chats. Try again in 15 minutes.")
         else:
             if len(others) > 1 and not group:
                 group = "Group"
             if not group:  # reuse the existing private chat
                 for chat in db.chats.find({"members": me(), "name": ""}):
                     if sorted(chat["members"]) == sorted([me(), *others]):
-                        return redirect(url_for("chats.thread", cid=chat["id"]))
+                        return open_with_draft(chat["id"])
+            if limited("newchat", str(me()), 20):
+                flash("You have started many chats. Try again in 15 minutes.")
+                return redirect(url_for("chats.index"))
             chat = store.insert("chats", name=group, members=[me(), *others], saved=False, creator=me(),
                                 pinned=0, updated=stamp())
-            return redirect(url_for("chats.thread", cid=chat["id"]))
+            return open_with_draft(chat["id"])
         return redirect(url_for("chats.index"))
+
+    def open_with_draft(cid):
+        """Carry a prepared message into the chat. Nothing is sent until the person presses send."""
+        kind, _, number = request.form.get("about", "").partition(":")
+        paths = {"listing": "/market/listing/", "request": "/market/rfq/", "profile": "/market/supplier/",
+                 "file": "/library/a/"}
+        parts = [request.form.get("body", "").strip()[:2000]]
+        if kind in paths and number.isdigit() and kind != "profile":
+            parts.append(f"About {kind} {paths[kind]}{number}")
+        text = "\n".join(p for p in parts if p)
+        if text:
+            session["draft"] = [cid, text]
+        return redirect(url_for("chats.thread", cid=cid))
 
     @chats.get("/<int:cid>")
     @login_required
     def thread(cid):
         mine(cid)
-        return render_template("chats/app.html", current=cid, stickers=STICKERS, reactions=REACTIONS)
+        saved = session.pop("draft", None)
+        return render_template("chats/app.html", current=cid, stickers=STICKERS, reactions=REACTIONS, ask=faq.ASK,
+                               replies=faq.REPLIES, draft=saved[1] if saved and saved[0] == cid else "")
+
+    @chats.get("/api/people")
+    @login_required
+    def people_search():
+        words = request.args.get("q", "").strip().lower().lstrip("@")[:30]
+        if len(words) < 2:
+            return jsonify(people=[])
+        like = {"$regex": "^" + re.escape(words), "$options": "i"}
+        rows = db.users.find({"active": True, "$or": [{"username": like}, {"company": like}]},
+                             {"password": 0}).limit(20)
+        return jsonify(people=[{"username": u["username"], "company": u.get("company", ""),
+                                "type": u.get("business_type", "")}
+                               for u in rows if u["id"] != me() and not blocked(me(), u["id"])][:10])
+
+    @chats.get("/api/unread")
+    @login_required
+    def unread():
+        total = sum(db.chat_messages.count_documents(
+            {"chat_id": c["id"], "id": {"$gt": state(c["id"], me())["read"]}, "sender": {"$ne": me()}})
+            for c in db.chats.find({"members": me()}))
+        return jsonify(unread=total)
 
     # ----- reading -----
     @chats.get("/api/list")

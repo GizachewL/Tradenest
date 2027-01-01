@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_faq.html" import chat_button %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+<p><a href="/library">← Digital library</a></p>
+<h1>{{ a.title }}</h1>
+<p>Shared by <a href="/market/supplier/{{ owner.id }}">@{{ owner.username }}</a> · {{ a.name }}</p>
+{% if a.description %}<p class="body">{{ a.description }}</p>{% endif %}
+<div class="viewer {{ '' if allowed else 'protected' }}">
+  {% set src = '/library/' ~ source ~ '/' ~ a.id %}
+  {% if a.kind in ('image', 'gif') %}<img src="{{ src }}/view" alt="{{ a.title }}" draggable="false">
+  {% elif a.kind == 'video' %}<video src="{{ src }}/view" controls playsinline preload="metadata" disablepictureinpicture {% if not allowed %}controlslist="nodownload noremoteplayback"{% endif %}></video>
+  {% elif a.kind == 'audio' %}<audio src="{{ src }}/view" controls preload="metadata" {% if not allowed %}controlslist="nodownload noremoteplayback"{% endif %}></audio>
+  {% elif a.kind == 'pdf' %}{% for n in range(1, pages + 1) %}<img src="{{ src }}/page/{{ n }}" alt="Page {{ n }}" loading="lazy" draggable="false">{% endfor %}
+  {% elif a.kind == 'text' %}<pre>{{ text }}</pre>
+  {% else %}<p class="notice">This type of file cannot be opened in a browser. It can only be used after downloading.</p>{% endif %}
+  {% if a.kind in ('gif', 'video', 'text') %}<div class="mark" aria-hidden="true">{% for n in range(6) %}<span>TradeNest · {{ g.user.username }}</span>{% endfor %}</div>{% endif %}
+</div>
+{% if allowed %}
+  <p><a class="btn" href="{{ '/library/%d/download'|format(a.id) if source == 'a' else '/market/listing/%d/download'|format(a.id) }}">Download</a></p>
+{% else %}
+  <p class="notice">Viewing only. Please do not copy, record or screenshot this without the uploader's permission. Your username is shown on what you view.</p>
+  {% if source == 'l' %}<p><a href="/market/listing/{{ a.id }}">Order it to get the download</a></p>
+  {% elif not asked %}<form method="post" action="/library/{{ a.id }}/request">{{ token() }}<button class="btn">Request download</button></form>
+  {% else %}<p class="notice">Your download request is {{ 'waiting for the uploader' if asked.status == 'requested' else 'declined' }}.</p>{% endif %}
+{% endif %}
+{% if g.user.id != owner.id %}{{ chat_button(owner, ('file:' if source == 'a' else 'listing:') ~ a.id, ASSET_QUESTIONS) }}{% endif %}
+{% if source == 'a' and g.user.id == owner.id %}
+  <h2>Who may download</h2>
+  <form method="post" action="/library/{{ a.id }}/sharing">{{ token() }}<label class="check"><input type="checkbox" name="open_download" {{ 'checked' if a.open_download }}> <span>Every member, without asking</span></label><button class="small-btn">Save</button></form>
+  {% for r in requests %}<div class="card review"><p>@{{ people.get(r.user_id) }} · {{ r.status }}</p><div class="row-actions">
+    {% if r.status != 'approved' %}<form method="post" action="/library/requests/{{ r.id }}/approve">{{ token() }}<button class="small-btn">Approve</button></form>{% endif %}
+    {% if r.status != 'declined' %}<form method="post" action="/library/requests/{{ r.id }}/decline">{{ token() }}<button class="small-btn">{{ 'Withdraw permission' if r.status == 'approved' else 'Decline' }}</button></form>{% endif %}
+  </div></div>{% endfor %}
+{% endif %}
+{% if source == 'a' %}<div class="row-actions">
+  {% if g.user.id != owner.id %}<form method="post" action="/library/{{ a.id }}/report">{{ token() }}<button class="small-btn">Report</button></form>{% endif %}
+  {% if moderator and a.reported %}<form method="post" action="/library/{{ a.id }}/keep">{{ token() }}<button class="small-btn">Keep file</button></form>{% endif %}
+  {% if moderator or g.user.id == owner.id %}<form method="post" action="/library/{{ a.id }}/delete">{{ token() }}<label class="check"><input type="checkbox" required> Yes, delete</label><button class="small-btn">Delete file</button></form>{% endif %}
+</div>{% endif %}
+{% endblock %}
