@@ -14,7 +14,7 @@
 <p>{{ CATEGORIES[item.category][1] }} › {{ item.type }} · {{ item.condition }} · {{ item.location }}</p>
 <p>Supplier: <a href="/market/supplier/{{ item.seller_id }}"><strong>{{ seller.company or seller.username }}</strong></a>{% if seller.business_type %} ({{ seller.business_type }}){% endif %}{% if seller.point %} · <a href="/market/supplier/{{ item.seller_id }}">📍 shop on map</a>{% endif %} {% if rating %}· ★ {{ '%.1f'|format(rating) }} ({{ count }} review{{ '' if count == 1 else 's' }}){% else %}· no reviews yet{% endif %}</p>
 <p class="body">{{ item.description }}</p>
-{% if item.file_name and g.user and (can_download or not item.get("private_file", True)) %}<p><a class="btn ghost" href="/library/l/{{ item.id }}">View {{ item.file_name }} online</a></p>{% elif item.file_name and not g.user and not item.get("private_file", True) %}<p><a href="/register">Register to view the digital file online</a></p>{% endif %}
+{% if item.file_name and g.user and (can_download or not item.get("private_file", True)) %}<p><a class="btn ghost" href="/library/l/{{ item.id }}">View {{ item.file_name }} online</a></p>{% endif %}
 {% if item.file_name %}<p>{% if can_download %}<a class="btn ghost" href="/market/listing/{{ item.id }}/download">Download {{ item.file_name }}</a>{% else %}Includes a downloadable file, available once the seller accepts your order.{% endif %}</p>{% endif %}
 <p class="notice">Stay safe: meet in a public place, check the item first, and never send money in advance to someone you do not know.</p>
 
@@ -30,7 +30,8 @@
     <form method="post" action="/market/listing/{{ item.id }}/delete">{{ token() }}<label class="check"><input type="checkbox" required> Yes, delete</label><button class="small-btn">Delete listing</button></form>
   </div>
 {% else %}
-  <form method="post" action="/market/listing/{{ item.id }}/save">{{ token() }}<button class="btn ghost">{{ '♥ Saved (remove)' if saved else '♡ Save' }}</button></form>
+  <form method="post" action="/market/listing/{{ item.id }}/save">{{ token() }}<button class="btn ghost">{{ '♥ Favorite (remove)' if saved else '♡ Add to favorites' }}</button></form>
+  {% if item.status == 'active' %}<form method="post" action="/market/listing/{{ item.id }}/cart">{{ token() }}{% if in_cart %}<a class="btn ghost" href="/market/cart">✓ In your cart</a>{% else %}<button class="btn">🛒 Add to cart</button>{% endif %}</form>{% endif %}
   {% if item.status == 'active' %}
   <h2>Contact supplier</h2>
   <form method="post" action="/market/listing/{{ item.id }}/inquire" class="card">{{ token() }}

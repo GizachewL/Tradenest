@@ -20,13 +20,14 @@
   function groups() {
     const github = ['GitHub profile ↗', 'https://github.com/GizachewL'];
     const list = [
+      ...(session?.user ? [['My items', [['My cart', '/market/cart'], ['Favorites', '/market/saved']]]] : []),
       ['Discover', [['Home', '/#home'], ['Vision', '/#vision'], ['Categories', '/#categories']]],
       ['Work', [['Projects', '/#projects'], github]],
       ['Connect & share', [...(session ? [['Digital library', '/library']] : []), ['Chats', session?.user ? '/chats' : '/#chat'], ['Sell or upload', '/#upload']]],
       ['Learn', [['Library', '/#library']]],
       ['Marketplace', session
         ? [['Browse market', '/market'], ['Suppliers', '/market/suppliers'], ['Requests for quotation', '/market/rfq'], ['Sell something', '/market/sell'],
-          ...(session.user ? [['Messages', '/market/messages'], ['My profile', '/market/profile'], ['My listings', '/market/mine'], ['My orders', '/market/orders'], ['Saved items', '/market/saved']] : []),
+          ...(session.user ? [['Messages', '/market/messages'], ['My profile', '/market/profile'], ['My listings', '/market/mine'], ['My orders', '/market/orders']] : []),
           ['Marketplace rules', '/terms']]
         : [['Market', '/#market']]]
     ];

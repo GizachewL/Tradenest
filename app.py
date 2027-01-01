@@ -23,7 +23,7 @@ from library import create_library
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -195,6 +195,11 @@ def create_app(database=None):
     library = create_library(store, box, {"login_required": login_required, "limited": limited, "audit": audit})
     app.register_blueprint(library)
 
+    def after_sign_in():
+        """Go back to what the person was trying to see. Only addresses on this site are allowed."""
+        target = request.args.get("next", "")
+        return target if re.fullmatch(r"/market/listing/\d{1,12}", target) else url_for("account")
+
     # ----- public site -----
     @app.get("/")
     def home():
@@ -250,7 +255,7 @@ def create_app(database=None):
                     flash("That username is taken.")
                 else:
                     sign_in(user)
-                    return redirect(url_for("account"))
+                    return redirect(after_sign_in())
         return render_template("auth.html", register=True)
 
     @app.route("/login", methods=["GET", "POST"])
@@ -268,7 +273,7 @@ def create_app(database=None):
             if user and valid and user["active"]:
                 db.attempts.delete_many({"key": k})
                 sign_in(user)
-                return redirect(url_for("account"))
+                return redirect(after_sign_in())
             record(k)
             record(key("login-ip"))
             flash("Wrong username or password, or the account is disabled.")

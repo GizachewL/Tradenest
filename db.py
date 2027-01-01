@@ -34,6 +34,7 @@ class Store:
         d.orders.create_index("buyer_id")
         d.orders.create_index("seller_id")
         d.reviews.create_index("order_id", unique=True)
+        d.cart.create_index([("user_id", 1), ("listing_id", 1)], unique=True)
         d.favorites.create_index([("user_id", 1), ("listing_id", 1)], unique=True)
         d.inquiries.create_index("id", unique=True)
         d.rfqs.create_index("id", unique=True)

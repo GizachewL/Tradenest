@@ -41,17 +41,18 @@
 <section class="hero" id="home">
   <div class="wrap center">
     <p class="pill">Apps · Websites · Files · Videos · Books · Market</p>
-    <h1>Everything digital.<br><span>One place.</span></h1>
-    <p class="lead">A home for what I build today, and the foundation of a hub where anyone can share tomorrow.</p>
-    <div class="actions">
-      <a class="btn" href="#projects">See my projects</a>
-    </div>
-    <div class="grid three highlights">
-      <a class="card link" href="#projects"><div class="emoji">🚀</div><h2>Projects</h2><p>Mind Summit and Gebeta.</p></a>
-      <a class="card link" href="#categories"><div class="emoji">🗂️</div><h2>Explore</h2><p>Apps, sites, files, videos and books.</p></a>
-      <a class="card link" href="#market"><div class="emoji">🛒</div><h2>Marketplace</h2><p>Buy and sell almost anything.</p></a>
-    </div>
+    <h1>Everything digital. <span>One place.</span></h1>
   </div>
+  <div class="feed-wrap">
+    <div id="feed" aria-label="Latest posts"></div>
+    <p id="feedStatus" role="status"></p>
+  </div>
+  <dialog id="signInPrompt" aria-labelledby="promptTitle">
+    <h2 id="promptTitle">Log in or sign up</h2>
+    <p>You need an account to view items, add them to your cart or save favorites.</p>
+    <p class="actions"><a class="btn" id="promptLogin" href="/login">Log in</a> <a class="btn ghost" id="promptSignup" href="/register">Sign up</a></p>
+    <button type="button" class="small-btn" id="promptClose">Not now</button>
+  </dialog>
 </section>
 
 <section id="vision">
@@ -134,5 +135,6 @@
 <footer><div class="wrap center"><p>© 2026 TradeNest · <a href="https://github.com/GizachewL" target="_blank" rel="noopener">GitHub</a></p></div></footer>
 <script src="menu.js"></script>
 <script src="script.js"></script>
+<script src="feed.js"></script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}My cart{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+<h1>My cart</h1>
+{% for row in rows %}
+<div class="card">
+  <h2><a href="/market/listing/{{ row.item.id }}">{{ row.item.title }}</a></h2>
+  {% if row.available %}
+  <p class="price">{{ money(row.unit_price, row.item.currency) }} per {{ row.item.unit or 'piece' }} · {{ money(row.unit_price * row.quantity, row.item.currency) }}</p>
+  <form method="post" action="/market/listing/{{ row.item.id }}/cart">{{ token() }}
+    <label for="q{{ row.item.id }}">Quantity (at least {{ row.item.moq or 1 }})</label>
+    <input id="q{{ row.item.id }}" name="quantity" type="number" min="{{ row.item.moq or 1 }}" value="{{ row.quantity }}" required>
+    <button class="small-btn">Update</button>
+  </form>
+  {% else %}<p class="notice">This is no longer available.</p>{% endif %}
+  <form method="post" action="/market/listing/{{ row.item.id }}/cart">{{ token() }}<input type="hidden" name="remove" value="1"><button class="small-btn">Remove</button></form>
+</div>
+{% else %}<p class="notice">Your cart is empty. <a href="/">See what is posted</a>.</p>{% endfor %}
+{% if rows|selectattr('available')|list %}
+<h2>Send order requests</h2>
+<p>Each seller gets a request for their own items. Nothing is paid here.</p>
+<form method="post" action="/market/cart/order" class="card">{{ token() }}
+  <label for="contact">Your phone or email (only these sellers see it)</label><input id="contact" name="contact" required minlength="5" maxlength="100">
+  <label for="note">Note to the sellers</label><textarea id="note" name="note" rows="2" maxlength="500"></textarea>
+  <button class="btn">Send requests</button>
+</form>
+{% endif %}
+{% endblock %}

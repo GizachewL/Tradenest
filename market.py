@@ -3,8 +3,8 @@ import io
 import math
 import re
 
-from flask import (Blueprint, Response, abort, flash, g, redirect,
-                   render_template, request, send_file, url_for)
+from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, send_file,
+                   url_for)
 from PIL import Image, ImageOps
 from pymongo.errors import DuplicateKeyError
 
@@ -57,6 +57,9 @@ def unit_price(item, quantity):
         if quantity >= tier["qty"]:
             price = tier["price"]
     return price
+
+
+FEED_SIZE, MAX_CART = 8, 50
 
 
 def create_market(store, tools):
@@ -133,6 +136,35 @@ def create_market(store, tools):
         return render_template("market/browse.html", items=items, total=total, page=page, pages=pages,
                                link=link, args=args, currency=currency)
 
+    @market.get("/api/feed")
+    def feed():
+        """Newest listings first, a few at a time. Anyone may read this."""
+        query = {"status": "active", "seller_active": True}
+        before = request.args.get("before", 0, type=int)
+        if before > 0:
+            query["id"] = {"$lt": before}
+        rows = list(db.listings.find(query).sort([("id", -1)]).limit(FEED_SIZE + 1))
+        more, rows = len(rows) > FEED_SIZE, rows[:FEED_SIZE]
+        sellers = {u["id"]: u for u in db.users.find({"id": {"$in": [r["seller_id"] for r in rows]}},
+                                                      {"password": 0})}
+        favorites = carted = set()
+        if g.user:
+            mine = {"user_id": g.user["id"], "listing_id": {"$in": [r["id"] for r in rows]}}
+            favorites = {f["listing_id"] for f in db.favorites.find(mine)}
+            carted = {c["listing_id"] for c in db.cart.find(mine)}
+        items = []
+        for row in rows:
+            seller = sellers.get(row["seller_id"], {})
+            items.append({
+                "id": row["id"], "title": row["title"], "description": row["description"][:220],
+                "price": money(row["price"], row["currency"]), "location": row["location"],
+                "image": (row.get("images") or [None])[0], "when": str(row.get("created", ""))[:10],
+                "seller": seller.get("company") or seller.get("username", ""), "seller_id": row["seller_id"],
+                "seller_type": seller.get("business_type", ""),
+                "favorite": row["id"] in favorites, "cart": row["id"] in carted,
+                "own": bool(g.user) and g.user["id"] == row["seller_id"]})
+        return jsonify(items=items, next=rows[-1]["id"] if more else 0)
+
     @market.get("/search")
     def search():
         target = "market.suppliers" if request.args.get("in") == "suppliers" else "market.browse"
@@ -146,7 +178,11 @@ def create_market(store, tools):
 
     @market.get("/listing/<int:lid>")
     def listing(lid):
+        if not g.user:
+            flash("Log in or sign up to view this item.")
+            return redirect(url_for("login", next=url_for("market.listing", lid=lid)))
         item = get_listing(lid)
+        in_cart = db.cart.find_one({"user_id": g.user["id"], "listing_id": lid})
         reviews = list(db.reviews.find({"seller_id": item["seller_id"]}).sort([("_id", -1)]))
         rating = sum(r["rating"] for r in reviews) / len(reviews) if reviews else None
         saved = order = None
@@ -156,7 +192,7 @@ def create_market(store, tools):
                                         "status": {"$in": ["requested", "accepted"]}})
         people = names([item["seller_id"]] + [r["buyer_id"] for r in reviews])
         return render_template("market/listing.html", item=item, reviews=reviews[:10], rating=rating,
-                               count=len(reviews), people=people, saved=saved, order=order, can_download=may_download(item),
+                               count=len(reviews), people=people, saved=saved, in_cart=in_cart, order=order, can_download=may_download(item),
                                moderator=is_moderator(), seller=db.users.find_one({"id": item["seller_id"]}, {"password": 0}))
 
     # ----- selling -----
@@ -295,7 +331,7 @@ def create_market(store, tools):
         return redirect(url_for("market.listing", lid=lid))
 
     def erase_listing(lid):
-        for name in ("images", "files", "favorites", "reports"):
+        for name in ("images", "files", "favorites", "cart", "reports"):
             db[name].delete_many({"listing_id": lid})
         db.orders.update_many({"listing_id": lid, "status": {"$in": ["requested", "accepted"]}},
                               {"$set": {"status": "cancelled"}})
@@ -321,13 +357,17 @@ def create_market(store, tools):
     def save(lid):
         get_listing(lid)
         key = {"user_id": g.user["id"], "listing_id": lid}
-        if db.favorites.find_one(key):
+        on = not db.favorites.find_one(key)
+        if not on:
             db.favorites.delete_one(key)
         else:
             try:
                 db.favorites.insert_one(dict(key))
             except DuplicateKeyError:
                 pass
+        if wants_json():
+            return jsonify(on=on, message="Added to favorites. Open Menu, then Favorites." if on
+                           else "Removed from favorites.")
         return redirect(url_for("market.listing", lid=lid))
 
     @market.get("/saved")
@@ -335,40 +375,112 @@ def create_market(store, tools):
     def saved():
         ids = [f["listing_id"] for f in db.favorites.find({"user_id": g.user["id"]})]
         items = [i for i in db.listings.find({"id": {"$in": ids}}).sort([("id", -1)]) if visible(i)]
-        return render_template("market/grid.html", title="Saved items", items=items)
+        return render_template("market/grid.html", title="Favorites", items=items)
 
     # ----- orders -----
     def contact_field():
         value = request.form.get("contact", "").strip()
         return value if 5 <= len(value) <= 100 else None
 
+    def open_order(lid):
+        return db.orders.find_one({"listing_id": lid, "buyer_id": g.user["id"],
+                                   "status": {"$in": ["requested", "accepted"]}})
+
+    def place_order(item, quantity, contact, note):
+        """Send one order request. Returns what is wrong, or None when it was sent."""
+        if open_order(item["id"]):
+            return "You already have an open order for this."
+        if not contact:
+            return "Add a phone number or email so the seller can reach you."
+        if quantity is None or not item.get("moq", 1) <= quantity <= MAX_QUANTITY:
+            return f"Order at least {item.get('moq', 1)}."
+        if limited("order", str(g.user["id"]), 20):
+            return "Too many orders. Try again in 15 minutes."
+        store.insert("orders", listing_id=item["id"], buyer_id=g.user["id"], seller_id=item["seller_id"],
+                     title=item["title"], price=unit_price(item, quantity), currency=item["currency"],
+                     quantity=quantity, unit=item.get("unit", "piece"),
+                     buyer_contact=contact, seller_contact="", note=note[:500], status="requested")
+        db.cart.delete_many({"user_id": g.user["id"], "listing_id": item["id"]})
+
+    def can_buy(item):
+        return item["seller_id"] != g.user["id"] and item["status"] == "active" and item["seller_active"]
+
     @market.post("/listing/<int:lid>/order")
     @login_required
     def order(lid):
         item = get_listing(lid)
-        contact = contact_field()
-        quantity = request.form.get("quantity", type=int)
-        open_order = db.orders.find_one({"listing_id": lid, "buyer_id": g.user["id"],
-                                         "status": {"$in": ["requested", "accepted"]}})
-        if item["seller_id"] == g.user["id"] or item["status"] != "active" or not item["seller_active"]:
+        if not can_buy(item):
             abort(400)
-        if open_order:
-            flash("You already have an open order for this.")
-        elif not contact:
-            flash("Add a phone number or email so the seller can reach you.")
-        elif quantity is None or not item.get("moq", 1) <= quantity <= MAX_QUANTITY:
-            flash(f"Order at least {item.get('moq', 1)}.")
-        elif limited("order", str(g.user["id"]), 20):
-            flash("Too many orders. Try again in 15 minutes.")
+        problem = place_order(item, request.form.get("quantity", type=int), contact_field(),
+                              request.form.get("note", "").strip())
+        flash(problem or "Request sent to the seller.")
+        return redirect(url_for("market.listing", lid=lid) if problem else url_for("market.orders"))
+
+    # ----- cart -----
+    def wants_json():
+        return request.headers.get("Accept") == "application/json"
+
+    @market.post("/listing/<int:lid>/cart")
+    @login_required
+    def add_to_cart(lid):
+        key = {"user_id": g.user["id"], "listing_id": lid}
+        row = db.cart.find_one(key)
+        if request.form.get("remove"):  # works even after the listing is gone
+            db.cart.delete_many(key)
+            on, message = False, "Removed from your cart."
         else:
-            store.insert("orders", listing_id=lid, buyer_id=g.user["id"], seller_id=item["seller_id"],
-                         title=item["title"], price=unit_price(item, quantity), currency=item["currency"],
-                         quantity=quantity, unit=item.get("unit", "piece"),
-                         buyer_contact=contact, seller_contact="",
-                         note=request.form.get("note", "").strip()[:500], status="requested")
-            flash("Request sent to the seller.")
-            return redirect(url_for("market.orders"))
-        return redirect(url_for("market.listing", lid=lid))
+            item = get_listing(lid)
+            if not can_buy(item):
+                abort(400)
+            quantity = request.form.get("quantity", type=int) or (row or {}).get("quantity") or item.get("moq", 1)
+            quantity = min(max(quantity, item.get("moq", 1)), MAX_QUANTITY)
+            on, message = True, "Added to your cart. Open Menu, then My cart."
+            if row:
+                db.cart.update_one(key, {"$set": {"quantity": quantity}})
+            elif db.cart.count_documents({"user_id": g.user["id"]}) >= MAX_CART:
+                on, message = False, f"A cart holds up to {MAX_CART} items."
+            else:
+                try:
+                    db.cart.insert_one({**key, "quantity": quantity})
+                except DuplicateKeyError:
+                    pass
+        if wants_json():
+            return jsonify(on=on, message=message)
+        flash(message)
+        return redirect(url_for("market.cart"))
+
+    @market.get("/cart")
+    @login_required
+    def cart():
+        rows = []
+        for entry in db.cart.find({"user_id": g.user["id"]}):
+            item = db.listings.find_one({"id": entry["listing_id"]})
+            if item:
+                rows.append({"item": item, "quantity": entry["quantity"], "available": can_buy(item),
+                             "unit_price": unit_price(item, entry["quantity"])})
+        return render_template("market/cart.html", rows=rows)
+
+    @market.post("/cart/order")
+    @login_required
+    def order_cart():
+        contact, note = contact_field(), request.form.get("note", "").strip()
+        if not contact:
+            flash("Add a phone number or email so the sellers can reach you.")
+            return redirect(url_for("market.cart"))
+        sent, problems = 0, []
+        for entry in list(db.cart.find({"user_id": g.user["id"]})):
+            item = db.listings.find_one({"id": entry["listing_id"]})
+            if not item or not can_buy(item):
+                continue
+            problem = place_order(item, entry["quantity"], contact, note)
+            if problem:
+                problems.append(f"{item['title']}: {problem}")
+            else:
+                sent += 1
+        flash(f"{sent} order request{'' if sent == 1 else 's'} sent.")
+        for problem in problems:
+            flash(problem)
+        return redirect(url_for("market.cart") if problems or not sent else url_for("market.orders"))
 
     @market.get("/orders")
     @login_required
@@ -474,6 +586,7 @@ def create_market(store, tools):
         db.orders.update_many({"buyer_id": uid}, {"$set": {"buyer_contact": "", "note": ""}})
         db.orders.update_many({"seller_id": uid}, {"$set": {"seller_contact": ""}})
         db.favorites.delete_many({"user_id": uid})
+        db.cart.delete_many({"user_id": uid})
         db.reports.delete_many({"reporter_id": uid})
         db.reviews.delete_many({"$or": [{"seller_id": uid}, {"buyer_id": uid}]})
 
@@ -488,6 +601,7 @@ def create_market(store, tools):
             "orders_as_seller": rows("orders", {"seller_id": uid}, ("buyer_contact", "note")),
             "reviews_written": rows("reviews", {"buyer_id": uid}),
             "saved": rows("favorites", {"user_id": uid}),
+            "cart": rows("cart", {"user_id": uid}),
             "reports": rows("reports", {"reporter_id": uid}),
         }
 

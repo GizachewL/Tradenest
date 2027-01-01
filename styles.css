@@ -236,3 +236,17 @@ footer{padding-bottom:76px}
 .mark{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-around;align-items:center;pointer-events:none;overflow:hidden}
 .mark span{transform:rotate(-18deg);opacity:.28;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
 @media print{.viewer.protected{display:none}}
+
+/* Home feed */
+.hero .wrap h1{font-size:clamp(1.6rem,5vw,2.4rem)}
+.feed-wrap{max-width:600px;margin:0 auto;padding:0 14px}
+.post{margin:0 0 16px;text-align:left}
+.post h2{font-size:1.15rem;margin:8px 0 4px;text-align:left}
+.post img{display:block;width:100%;max-height:480px;object-fit:cover;border-radius:10px}
+.post-head{display:flex;gap:10px;align-items:center}
+.post-head div{display:flex;flex-direction:column;min-width:0}
+.post-actions{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.post-actions [aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+#feedStatus{text-align:center;min-height:2em}
+#signInPrompt{margin:auto;padding:24px 20px;max-width:min(360px,90vw);border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--text);text-align:center}
+.feed-wrap{margin-top:16px}

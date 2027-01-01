@@ -16,4 +16,6 @@
   {% endif %}
   <button class="btn">{{ 'Sign up' if register else 'Log in' }}</button>
 </form>
+{% set back = '?next=' ~ request.args.get('next')|urlencode if request.args.get('next') else '' %}
+<p>{% if register %}Already have an account? <a href="/login{{ back }}">Log in</a>{% else %}New here? <a href="/register{{ back }}">Sign up</a>{% endif %}</p>
 {% endblock %}
