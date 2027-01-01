@@ -23,7 +23,7 @@ from library import create_library
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"manual.pdf", "feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -376,6 +376,14 @@ def create_app(database=None):
         else:
             db.messages.insert_one({"user_id": uid, "sender_id": g.user["id"], "from_staff": from_staff,
                                     "body": box.seal(body), "at": stamp()})
+
+    @app.get("/help")
+    def help_page():
+        return render_template("help.html")
+
+    @app.get("/about")
+    def about():
+        return render_template("about.html")
 
     @app.route("/contact", methods=["GET", "POST"])
     def contact():

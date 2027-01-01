@@ -123,7 +123,12 @@
 
   if (location.protocol.startsWith('http')) {
     fetch('/api/session').then(r => r.ok ? r.json() : null)
-      .then(data => { session = data; if (menu.open) draw(); floatingChat(); }).catch(() => {});
+      .then(data => { session = data;
+        const account = $('accountLink');
+        if (account && data?.user) { account.textContent = 'My account'; account.href = '/account'; }
+        if (menu.open) draw();
+        floatingChat();
+      }).catch(() => {});
   }
 })();
 

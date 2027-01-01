@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Help & Support{% endblock %}
+{% block content %}
+<h1>Help &amp; Support</h1>
+<div class="card">
+  <h2>User manual</h2>
+  <p>How to sign up, buy, sell, chat and use the digital library.</p>
+  <p class="actions"><a class="btn" href="/manual.pdf" target="_blank" rel="noopener">Open the user manual (PDF)</a> <a class="btn ghost" href="/manual.pdf" download="TradeNest user manual.pdf">Download</a></p>
+</div>
+<div class="card">
+  <h2>Support</h2>
+  <p class="actions"><a class="btn" href="/contact">Contact us</a>{% if g.user %} <a class="btn ghost" href="/support">Support chat history</a>{% endif %}</p>
+</div>
+<p><a href="/terms">Marketplace rules</a> · <a href="/privacy">Privacy notice</a></p>
+{% endblock %}
