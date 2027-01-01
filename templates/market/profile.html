@@ -1,14 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Supplier profile{% endblock %}
+{% block title %}My profile{% endblock %}
 {% block content %}
-<h1>Supplier profile</h1>
-<p>This is public.</p>
+<h1>My profile</h1>
+<p>Everything here is optional. Your name, type, description and shop location are public.</p>
 <form method="post" class="card">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="business_type">I am a</label><select id="business_type" name="business_type">{% for t in BUSINESS_TYPES %}<option {{ 'selected' if s.business_type == t }}>{{ t }}</option>{% endfor %}</select>
   <label for="company">Company or shop name</label><input id="company" name="company" maxlength="80" value="{{ s.company or '' }}">
-  <label for="business_type">Business type</label><select id="business_type" name="business_type">{% for t in BUSINESS_TYPES %}<option {{ 'selected' if s.business_type == t }}>{{ t }}</option>{% endfor %}</select>
   <label for="place">City and country</label><input id="place" name="place" maxlength="80" value="{{ s.place or '' }}">
-  <label for="about">About</label><textarea id="about" name="about" rows="5" maxlength="1000">{{ s.about or '' }}</textarea>
+  <label for="about">About</label><textarea id="about" name="about" rows="4" maxlength="1000">{{ s.about or '' }}</textarea>
+  <h2>Shop location on the map</h2>
+  <label for="map">Latitude and longitude, or a map link. Leave empty to show no map.</label>
+  <input id="map" name="map" maxlength="300" value="{{ '%s, %s'|format(s.point[0], s.point[1]) if s.point }}">
+  <p><button type="button" class="small-btn" id="locate">📍 Use my current location</button> <span id="locateStatus" role="status"></span></p>
+  <h2>Contact information</h2>
+  <label for="phone">Phone</label><input id="phone" name="phone" type="tel" maxlength="30" value="{{ s.phone or '' }}">
+  <label for="email">Email</label><input id="email" name="email" type="email" maxlength="100" value="{{ s.email or '' }}">
+  <label for="other_contact">Telegram, WhatsApp or other</label><input id="other_contact" name="other_contact" maxlength="100" value="{{ s.other_contact or '' }}">
+  <label for="website">Website</label><input id="website" name="website" type="url" maxlength="120" value="{{ s.website or '' }}">
+  <label class="check"><input type="checkbox" name="show_contact" {{ 'checked' if s.show_contact }}> <span>Show my contact information to signed-in members</span></label>
   <button class="btn">Save</button>
 </form>
 {% endblock %}

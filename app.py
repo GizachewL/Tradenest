@@ -17,11 +17,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from chats import create_chats
 from crypto import Box
+from categories import BUSINESS_TYPES
 from db import Store, connect, stamp
+from library import create_library
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -128,14 +130,14 @@ def create_app(database=None):
             else:
                 session.clear()
         if request.method == "POST":
-            if request.endpoint in ("market.sell", "market.edit", "chats.send"):
+            if request.endpoint in ("market.sell", "market.edit", "chats.send", "library.upload"):
                 if not g.user:
                     return redirect(url_for("login"))
                 request.max_content_length = 26 * 1024 * 1024  # room for photos and a file
             sent = request.form.get("csrf", "")
             if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
                 abort(400, "This form expired. Go back, reload the page and try again.")
-        if g.user and g.user["must_change"] and request.endpoint not in ("account", "change_password", "logout", "privacy"):
+        if g.user and g.user["must_change"] and request.endpoint not in ("account", "change_password", "logout", "privacy", "api_session"):
             flash("Choose a new password to continue.")
             return redirect(url_for("account"))
 
@@ -149,7 +151,8 @@ def create_app(database=None):
     def security_headers(response):
         response.headers.update({
             "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
-                                       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                                       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
+                                       "frame-src https://www.openstreetmap.org",
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
@@ -163,7 +166,7 @@ def create_app(database=None):
 
     @app.errorhandler(413)
     def too_large(_):
-        return "That upload is too large. Each photo or file can be up to 5 MB.", 413
+        return "That upload is too large. Photos and chat files can be up to 5 MB, library files up to 10 MB.", 413
 
     def login_required(view):
         @wraps(view)
@@ -189,6 +192,8 @@ def create_app(database=None):
     app.register_blueprint(market)
     chats = create_chats(store, box, {"login_required": login_required, "limited": limited})
     app.register_blueprint(chats)
+    library = create_library(store, box, {"login_required": login_required, "limited": limited, "audit": audit})
+    app.register_blueprint(library)
 
     # ----- public site -----
     @app.get("/")
@@ -232,12 +237,15 @@ def create_app(database=None):
                 flash("Usernames are 3 to 30 letters, numbers or underscores.")
             elif problem:
                 flash(problem)
+            elif request.form.get("business_type") not in BUSINESS_TYPES:
+                flash("Choose what you are: supplier, manufacturer, buyer or another type.")
             elif not request.form.get("consent"):
                 flash("Please accept the privacy notice and rules.")
             else:
                 record(k)
                 try:
                     user = new_user(username, password)
+                    db.users.update_one({"id": user["id"]}, {"$set": {"business_type": request.form["business_type"]}})
                 except DuplicateKeyError:
                     flash("That username is taken.")
                 else:
@@ -313,7 +321,9 @@ def create_app(database=None):
             support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": box.text(m["body"])}
                               for m in db.messages.find({"user_id": uid}).sort([("_id", 1)])],
             chat_messages=chats.export(uid),
-            marketplace=market.export(uid))
+            marketplace=market.export(uid), library=library.export(uid),
+            profile={k: g.user.get(k) for k in ("business_type", "company", "place", "about", "phone", "email",
+                                                "other_contact", "website", "point")})
         response.headers["Content-Disposition"] = "attachment; filename=my-data.json"
         return response
 
@@ -321,8 +331,14 @@ def create_app(database=None):
         """Delete an account with its listings, photos and support conversation."""
         market.forget(uid)
         chats.forget(uid)
+        library.forget(uid)
         db.messages.delete_many({"user_id": uid})
         db.users.delete_one({"id": uid})
+
+    @app.get("/account/delete")
+    @login_required
+    def delete_page():
+        return render_template("delete.html", owner=g.user["role"] == OWNER)
 
     @app.post("/account/delete")
     @login_required
@@ -337,7 +353,7 @@ def create_app(database=None):
             session.clear()
             flash("Your account has been deleted.")
             return redirect(url_for("login"))
-        return redirect(url_for("account"))
+        return redirect(url_for("delete_page"))
 
     # ----- support -----
     def thread(uid):
@@ -440,6 +456,7 @@ def create_app(database=None):
         if action in ("disable", "enable"):
             update_user(uid, active=action == "enable")
             market.set_active(uid, action == "enable")
+            library.set_active(uid, action == "enable")
         elif action == "delete":
             remove_user(uid)
         elif action == "stage":

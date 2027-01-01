@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_faq.html" import chips %}
 {% block title %}{{ item.title }}{% endblock %}
 {% block content %}
 <p><a href="/market">← Marketplace</a></p>
@@ -11,14 +12,15 @@
 </tbody></table>
 <p>Minimum order: {{ item.moq or 1 }} {{ item.unit or 'piece' }}{% if item.lead_days %} · Lead time: {{ item.lead_days }} days{% endif %}</p>
 <p>{{ CATEGORIES[item.category][1] }} › {{ item.type }} · {{ item.condition }} · {{ item.location }}</p>
-<p>Supplier: <a href="/market/supplier/{{ item.seller_id }}"><strong>{{ seller.company or seller.username }}</strong></a> {% if rating %}· ★ {{ '%.1f'|format(rating) }} ({{ count }} review{{ '' if count == 1 else 's' }}){% else %}· no reviews yet{% endif %}</p>
+<p>Supplier: <a href="/market/supplier/{{ item.seller_id }}"><strong>{{ seller.company or seller.username }}</strong></a>{% if seller.business_type %} ({{ seller.business_type }}){% endif %}{% if seller.point %} · <a href="/market/supplier/{{ item.seller_id }}">📍 shop on map</a>{% endif %} {% if rating %}· ★ {{ '%.1f'|format(rating) }} ({{ count }} review{{ '' if count == 1 else 's' }}){% else %}· no reviews yet{% endif %}</p>
 <p class="body">{{ item.description }}</p>
+{% if item.file_name and g.user %}<p><a class="btn ghost" href="/library/l/{{ item.id }}">View {{ item.file_name }} online</a></p>{% elif item.file_name %}<p><a href="/register">Register to view the digital file online</a></p>{% endif %}
 {% if item.file_name %}<p>{% if can_download %}<a class="btn ghost" href="/market/listing/{{ item.id }}/download">Download {{ item.file_name }}</a>{% else %}Includes a downloadable file, available once the seller accepts your order.{% endif %}</p>{% endif %}
 <p class="notice">Stay safe: meet in a public place, check the item first, and never send money in advance to someone you do not know.</p>
 
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% if not g.user %}
-  <p><a class="btn" href="/login">Log in to order</a></p>
+  <p><a class="btn" href="/login">Log in to chat or order</a></p>
 {% elif g.user.id == item.seller_id %}
   <div class="row-actions">
     {% if item.status != 'removed' %}
@@ -32,8 +34,10 @@
   {% if item.status == 'active' %}
   <h2>Contact supplier</h2>
   <form method="post" action="/market/listing/{{ item.id }}/inquire" class="card">{{ token() }}
+    <input type="hidden" name="usernames" value="{{ seller.username }}"><input type="hidden" name="about" value="listing:{{ item.id }}">
     <label for="body">Your question</label><textarea id="body" name="body" rows="3" required maxlength="2000"></textarea>
-    <button class="btn">Send inquiry</button>
+    {{ chips(listing_questions(item.category), 'body') }}
+    <div class="row-actions"><button class="btn" formaction="/chats" formnovalidate>💬 Chat now</button><button class="btn ghost">Send inquiry</button></div>
   </form>
   {% endif %}
   {% if order %}<p class="notice">You have an open order. <a href="/market/orders">See my orders</a></p>

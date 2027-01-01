@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete account{% endblock %}
+{% block content %}
+<h1>Delete account</h1>
+{% if owner %}<p class="notice">The owner account cannot be deleted here.</p>
+{% else %}
+<p>This removes your profile, listings, files, chats and messages. It cannot be undone. <a href="/account">Download your data first</a> if you want a copy.</p>
+<form method="post" action="/account/delete" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="del">Your password</label><input id="del" name="current" type="password" required autocomplete="current-password">
+  <label class="check"><input type="checkbox" required> <span>Yes, delete my account permanently</span></label>
+  <button class="btn">Delete my account</button>
+</form>
+{% endif %}
+{% endblock %}

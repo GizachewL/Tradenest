@@ -217,3 +217,22 @@ details summary{cursor:pointer;color:var(--accent)}
   .tg.open .tg-main{display:flex}
   .tg-back{display:inline-grid}
 }
+
+details.group summary{cursor:pointer;font-weight:700;padding:10px 0}
+/* Floating chat button, maps, common messages and the file viewer */
+.fab{position:fixed;right:18px;bottom:18px;z-index:20;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--accent);font-size:1.6rem;text-decoration:none;box-shadow:0 6px 18px rgb(0 0 0/.3)}
+.fab .badge{position:absolute;top:-4px;right:-4px}
+footer{padding-bottom:76px}
+.map{width:100%;height:320px;border:1px solid var(--line);border-radius:14px}
+.faq summary{cursor:pointer;margin:6px 0}
+#faq{max-height:180px;overflow:auto}
+#faq strong{width:100%}
+.viewer{position:relative;margin:12px 0}
+.viewer img,.viewer video{display:block;width:100%;height:auto;margin-bottom:8px;border-radius:10px}
+.viewer audio{width:100%}
+.viewer pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:10px;min-height:220px}
+.viewer.protected{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.viewer.protected img{pointer-events:none}
+.mark{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-around;align-items:center;pointer-events:none;overflow:hidden}
+.mark span{transform:rotate(-18deg);opacity:.28;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
+@media print{.viewer.protected{display:none}}

@@ -102,3 +102,9 @@ Staff can only act on accounts below their own stage.
 
 Built with care by Gizachew.  
 The best websites start with a clear vision and excellent foundations.
+
+## Profiles, digital library and common messages
+- Sign-up asks what the member is (supplier, manufacturer, buyer and other types). Contact details and a shop map are optional, under My profile.
+- `/library`: members view files online; download needs the uploader's approval. Viewing is watermarked with the viewer's name. Screenshots and screen recording cannot be technically prevented.
+- Ready-made messages are listed in `faq.py`.
+- Log out and Delete account are under Menu, then Settings.

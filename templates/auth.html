@@ -10,6 +10,8 @@
   <input id="password" name="password" type="password" required maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}" {% if register %}minlength="10"{% endif %}>
   {% if register %}
   <p>At least 10 characters.</p>
+  <label for="business_type">I am a</label>
+  <select id="business_type" name="business_type" required><option value="">Choose…</option>{% for t in BUSINESS_TYPES %}<option {{ 'selected' if request.form.get('business_type') == t }}>{{ t }}</option>{% endfor %}</select>
   <label class="check"><input type="checkbox" name="consent" required> <span>I accept the <a href="/privacy">privacy notice</a> and <a href="/terms">rules</a>.</span></label>
   {% endif %}
   <button class="btn">{{ 'Sign up' if register else 'Log in' }}</button>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Digital library{% endblock %}
+{% block width %}{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+<h1>Digital library</h1>
+<p>Members can view these online. Downloading needs the uploader's permission.</p>
+<form method="get" action="/library" class="searchbar"><input type="search" name="q" value="{{ words }}" placeholder="Search files" aria-label="Search files"><button class="btn">Search</button></form>
+{% if waiting %}<h2>Download requests for you</h2>
+{% for w in waiting %}<div class="card review"><p>@{{ people.get(w.user_id) }} asks to download <a href="/library/a/{{ w.asset_id }}">{{ mine[w.asset_id].title }}</a></p>
+<div class="row-actions">{% for d in ('approve', 'decline') %}<form method="post" action="/library/requests/{{ w.id }}/{{ d }}">{{ token() }}<button class="small-btn">{{ d|title }}</button></form>{% endfor %}</div></div>{% endfor %}{% endif %}
+{% if reported %}<h2>Reported files</h2>{% for a in reported %}<p><a href="/library/a/{{ a.id }}">{{ a.title }}</a> by @{{ people.get(a.owner_id) }}</p>{% endfor %}{% endif %}
+<details class="card"><summary>⬆️ Upload a file</summary>
+  <form method="post" action="/library/upload" enctype="multipart/form-data">{{ token() }}
+    <label for="title">Title</label><input id="title" name="title" required minlength="3" maxlength="100">
+    <label for="description">Description</label><textarea id="description" name="description" rows="3" maxlength="1000"></textarea>
+    <label for="file">File (up to 10 MB). Photos, video, audio, PDF and text can be viewed online.</label><input id="file" name="file" type="file" required>
+    <label class="check"><input type="checkbox" name="open_download"> <span>Let every member download it without asking me</span></label>
+    <label class="check"><input type="checkbox" name="rights" required> <span>I own this or may share it, and it follows the <a href="/terms">rules</a>.</span></label>
+    <button class="btn">Upload</button>
+  </form>
+</details>
+<h2>Files</h2>
+<div class="grid">{% for a in rows %}<a class="card link" href="/library/a/{{ a.id }}"><h3>{{ {'image':'🖼️','gif':'🖼️','video':'🎬','audio':'🎧','pdf':'📕','text':'📄'}.get(a.kind, '📦') }} {{ a.title }}</h3><p>@{{ people.get(a.owner_id) }}{% if a.open_download %} · free download{% endif %}</p></a>
+{% else %}<p class="notice">No files yet.</p>{% endfor %}</div>
+{% endblock %}
