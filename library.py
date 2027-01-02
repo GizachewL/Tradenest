@@ -5,6 +5,7 @@ person saving what their browser already shows, so never promise more than that.
 """
 import io
 import re
+import threading
 
 import pypdfium2
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
@@ -15,6 +16,7 @@ from db import stamp
 MAX_ASSET = 10 * 1024 * 1024
 MAX_PAGES = 50
 TEXT_TYPES = (".txt", ".md", ".csv")
+PDF_LOCK = threading.Lock()  # the PDF engine is not safe to use from two threads at once
 
 
 def clean_image(raw):
@@ -188,7 +190,9 @@ def create_library(store, box, tools):
         pages, text = 0, ""
         if row["kind"] == "pdf":
             try:
-                pages = min(len(pypdfium2.PdfDocument(content(row))), MAX_PAGES)
+                data = content(row)
+                with PDF_LOCK:
+                    pages = min(len(pypdfium2.PdfDocument(data)), MAX_PAGES)
             except Exception:
                 row = {**row, "kind": "other"}
         elif row["kind"] == "text":
@@ -225,9 +229,11 @@ def create_library(store, box, tools):
         if row["kind"] != "pdf" or not 1 <= number <= MAX_PAGES:
             abort(404)
         try:
-            sheet = pypdfium2.PdfDocument(content(row))[number - 1]
-            width, height = sheet.get_size()
-            picture = sheet.render(scale=min(1.6, 1600 / max(width, height, 1))).to_pil()
+            data = content(row)
+            with PDF_LOCK:
+                sheet = pypdfium2.PdfDocument(data)[number - 1]
+                width, height = sheet.get_size()
+                picture = sheet.render(scale=min(1.6, 1600 / max(width, height, 1))).to_pil()
         except Exception:
             abort(404)
         return send_file(watermark(picture, g.user["username"]), mimetype="image/jpeg")

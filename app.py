@@ -31,6 +31,7 @@ PUBLIC_FILES = {"manual.pdf", "feed.js", "extra.js", "styles.css", "script.js", 
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
+ADMIN_PAGE = 50  # accounts shown per page
 MAX_FAILURES = 5
 # Admin stages. Only the owner can give or remove them.
 USER, SUPPORT, MANAGER, ADMIN, OWNER = range(5)
@@ -473,12 +474,24 @@ def create_app(database=None):
 
     # ----- admin -----
     def admin_page(temporary=None):
-        users = list(db.users.find({}, {"password": 0}).sort([("role", -1), ("id", 1)]))
+        words = request.args.get("q", "").strip().lower()[:120]
+        page = max(request.args.get("page", 1, type=int), 1)
+        query = {}
+        if words:
+            pattern = {"$regex": re.escape(words)}
+            query = {"$or": [{"username": pattern}, {"account_email": pattern}]}
+        pages = max((db.users.count_documents(query) + ADMIN_PAGE - 1) // ADMIN_PAGE, 1)
+        page = min(page, pages)
+        users = list(db.users.find(query, {"password": 0}).sort([("role", -1), ("id", 1)])
+                     .skip((page - 1) * ADMIN_PAGE).limit(ADMIN_PAGE))
         log = list(db.audit.find().sort([("_id", -1)]).limit(50)) if g.user["role"] >= ADMIN else None
+        seen = [e[k] for e in log or [] for k in ("actor", "target")]
         return render_template("admin.html", users=users, log=log, temporary=temporary,
-                               names={u["id"]: u["username"] for u in users},
-                               email={**mailer.settings(), "ready": mailer.configured(), "users": len(users),
-                                      "confirmed": sum(1 for u in users if u.get("email_confirmed"))})
+                               words=words, page=page, pages=pages,
+                               names={u["id"]: u["username"] for u in db.users.find({"id": {"$in": seen}})},
+                               email={**mailer.settings(), "ready": mailer.configured(),
+                                      "users": db.users.count_documents({}),
+                                      "confirmed": db.users.count_documents({"email_confirmed": True})})
 
     @app.get("/admin")
     @staff_required(SUPPORT)

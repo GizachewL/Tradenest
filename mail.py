@@ -1,15 +1,19 @@
 """Account email: addresses, confirmation, password reset and notifications.
 
-Sent through Brevo's web API, because Render's free plan blocks the usual mail ports.
-Needs BREVO_API_KEY and MAIL_FROM. Without them nothing is sent.
+Needs MAIL_FROM and one way of sending: either SMTP_HOST, SMTP_USER and SMTP_PASSWORD
+(paid Render plans only; the free plan blocks mail ports) or BREVO_API_KEY (Brevo's web API).
+Without them nothing is sent.
 """
 import json
 import logging
 import os
 import re
+import smtplib
+import ssl
 import threading
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 
 from itsdangerous import BadData, URLSafeTimedSerializer
 
@@ -25,7 +29,32 @@ def clean_email(text):
     return text if len(text) <= 120 and EMAIL.fullmatch(text) else None
 
 
-def deliver(api_key, payload):
+def deliver_smtp(payload):
+    message = EmailMessage()
+    message["From"] = f"{payload['sender']['name']} <{payload['sender']['email']}>"
+    message["To"] = payload["to"][0]["email"]
+    message["Subject"] = payload["subject"]
+    message.set_content(payload["textContent"])
+    host, port = os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT") or 587)
+    context = ssl.create_default_context()  # checks the server's certificate
+    try:
+        if port == 465:
+            server = smtplib.SMTP_SSL(host, port, timeout=20, context=context)
+        else:
+            server = smtplib.SMTP(host, port, timeout=20)
+        with server:
+            if port != 465:
+                server.starttls(context=context)
+            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            server.send_message(message)
+    except (OSError, smtplib.SMTPException) as error:
+        log.warning("Email not sent: %s", error)
+
+
+def deliver(payload):
+    if os.environ.get("SMTP_HOST"):
+        return deliver_smtp(payload)
+    api_key = os.environ["BREVO_API_KEY"]
     request = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(),
                                      headers={"api-key": api_key, "content-type": "application/json"})
     try:
@@ -34,8 +63,8 @@ def deliver(api_key, payload):
         log.warning("Email not sent: %s", error)
 
 
-def dispatch(api_key, payload):
-    threading.Thread(target=deliver, args=(api_key, payload), daemon=True).start()
+def dispatch(payload):
+    threading.Thread(target=deliver, args=(payload,), daemon=True).start()
 
 
 class Mailer:
@@ -59,7 +88,8 @@ class Mailer:
         return False
 
     def configured(self):
-        return bool(os.environ.get("BREVO_API_KEY") and os.environ.get("MAIL_FROM"))
+        smtp = all(os.environ.get(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+        return bool(os.environ.get("MAIL_FROM") and (smtp or os.environ.get("BREVO_API_KEY")))
 
     # ----- sending -----
     def send(self, to, subject, text):
@@ -68,7 +98,7 @@ class Mailer:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         if self.store.next_id(f"mail-{today}") > int(os.environ.get("MAIL_DAILY_LIMIT", "300")):
             return False
-        dispatch(os.environ["BREVO_API_KEY"], {
+        dispatch({
             "sender": {"name": "TradeNest", "email": os.environ["MAIL_FROM"]},
             "to": [{"email": to}], "subject": subject, "textContent": text})
         return True

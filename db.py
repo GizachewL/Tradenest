@@ -24,6 +24,16 @@ class Store:
         d.users.create_index("role", unique=True, partialFilterExpression={"role": 4})  # one owner
         d.users.create_index("account_email", unique=True,
                              partialFilterExpression={"account_email": {"$exists": True}})
+        d.users.create_index([("role", -1), ("id", 1)])
+        d.audit.create_index("actor")
+        d.audit.create_index("target")
+        d.inquiries.create_index("buyer_id")
+        d.inquiries.create_index("seller_id")
+        d.rfqs.create_index([("status", 1), ("id", -1)])
+        d.quotes.create_index("seller_id")
+        d.assets.create_index("owner_id")
+        d.reports.create_index([("open", 1), ("_id", 1)])
+        d.listings.create_index([("status", 1), ("id", -1)])
         d.attempts.create_index("at", expireAfterSeconds=900)
         d.attempts.create_index("key")
         d.messages.create_index("user_id")

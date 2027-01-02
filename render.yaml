@@ -2,10 +2,10 @@ services:
   - type: web
     name: tradenest-market
     runtime: python
-    plan: free
+    # No plan line: the plan chosen in the Render dashboard is kept when this file is applied.
     region: singapore  # close to the database
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn 'app:create_app()' --workers 2 --timeout 60 --bind 0.0.0.0:$PORT
+    startCommand: gunicorn 'app:create_app()' --worker-class gthread --workers ${WEB_CONCURRENCY:-2} --threads ${WEB_THREADS:-4} --timeout 60 --bind 0.0.0.0:$PORT
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
@@ -25,6 +25,16 @@ services:
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_DAILY_LIMIT
         sync: false
       - key: CONTACT_EMAIL
         sync: false
