@@ -14,7 +14,7 @@
   <form method="post" action="/library/upload" enctype="multipart/form-data">{{ token() }}
     <label for="title">Title</label><input id="title" name="title" required minlength="3" maxlength="100">
     <label for="description">Description</label><textarea id="description" name="description" rows="3" maxlength="1000"></textarea>
-    <label for="file">File (up to 10 MB). Photos, video, audio, PDF and text can be viewed online.</label><input id="file" name="file" type="file" required>
+    <label for="file">File (up to {{ setting('library_mb') }} MB). Photos, video, audio, PDF and text can be viewed online.</label><input id="file" name="file" type="file" required>
     <label class="check"><input type="checkbox" name="open_download"> <span>Let every member download it without asking me</span></label>
     <label class="check"><input type="checkbox" name="rights" required> <span>I own this or may share it, and it follows the <a href="/terms">rules</a>.</span></label>
     <button class="btn">Upload</button>

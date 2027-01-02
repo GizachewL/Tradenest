@@ -3,7 +3,7 @@
 {% block width %}{% endblock %}
 {% block content %}
 <h1>Admin</h1>
-<p>Your stage: <strong>{{ STAGES[g.user.role] }}</strong>. <a href="/support/inbox">Support inbox</a>{% if g.user.role >= 2 %} · <a href="/market/reports">Reported listings</a>{% endif %} · <a href="/admin/manual.pdf" target="_blank" rel="noopener">Admin manual (PDF)</a></p>
+<p>Your stage: <strong>{{ STAGES[g.user.role] }}</strong>. <a href="/support/inbox">Support inbox</a>{% if g.user.role >= 2 %} · <a href="/market/reports">Reported listings</a>{% endif %} · <a href="/admin/manual.pdf" target="_blank" rel="noopener">Admin manual (PDF)</a>{% if g.user.role >= NEEDS.stage %} · <a href="/admin/settings">Site settings</a>{% endif %}</p>
 {% if temporary %}<p class="notice">Temporary password for <strong>{{ temporary[0] }}</strong>: <code>{{ temporary[1] }}</code><br>It is shown only once. Send it privately.</p>{% endif %}
 {% if g.user.role >= NEEDS.delete %}
 <h2>Email notifications</h2>

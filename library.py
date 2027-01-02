@@ -13,7 +13,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from db import stamp
 
-MAX_ASSET = 10 * 1024 * 1024
 MAX_PAGES = 50
 TEXT_TYPES = (".txt", ".md", ".csv")
 PDF_LOCK = threading.Lock()  # the PDF engine is not safe to use from two threads at once
@@ -83,6 +82,7 @@ def create_library(store, box, tools):
     library = Blueprint("library", __name__, url_prefix="/library")
     login_required, limited, audit = tools["login_required"], tools["limited"], tools["audit"]
     db = store.db
+    setting = tools["setting"]
 
     def me():
         return g.user["id"]
@@ -155,13 +155,14 @@ def create_library(store, box, tools):
     def upload():
         file = request.files.get("file")
         title = request.form.get("title", "").strip()[:100]
-        data = file.read(MAX_ASSET + 1) if file and file.filename else b""
+        largest = setting("library_mb") * 1024 * 1024
+        data = file.read(largest + 1) if file and file.filename else b""
         if not request.form.get("rights"):
             flash("Please confirm you have the right to share this file.")
         elif not data or len(title) < 3:
             flash("Choose a file and give it a title of at least 3 characters.")
-        elif len(data) > MAX_ASSET:
-            flash("Files must be 10 MB or smaller.")
+        elif len(data) > largest:
+            flash(f"Files must be {setting('library_mb')} MB or smaller.")
         elif limited("asset", str(me()), 10):
             flash("You have uploaded many files. Try again in 15 minutes.")
         else:

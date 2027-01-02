@@ -11,8 +11,6 @@ import faq
 from db import stamp
 from market import clean_photo
 
-MAX_FILE = 5 * 1024 * 1024
-MAX_MEMBERS = 200
 REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉"]
 STICKERS = ["😀", "😍", "🥳", "😎", "🤝", "👏", "💯", "🚀", "🌟", "☕", "🌻", "🦁"]
 ONLINE = 30  # seconds since the last request
@@ -37,6 +35,7 @@ def create_chats(store, box, tools):
     chats = Blueprint("chats", __name__, url_prefix="/chats")
     login_required, limited = tools["login_required"], tools["limited"]
     db = store.db
+    setting = tools["setting"]
 
     def me():
         return g.user["id"]
@@ -288,11 +287,12 @@ def create_chats(store, box, tools):
         kind = form.get("kind", "text")
         data = {"text": form.get("text", "").strip()[:4000]}
         upload = request.files.get("file")
-        raw = upload.read(MAX_FILE + 1) if upload and upload.filename else None
+        largest = setting("chat_mb") * 1024 * 1024
+        raw = upload.read(largest + 1) if upload and upload.filename else None
         if not may_post(chat):
             return error("You cannot send messages in this chat.")
-        if raw is not None and len(raw) > MAX_FILE:
-            return error("Attachments must be 5 MB or smaller.")
+        if raw is not None and len(raw) > largest:
+            return error(f"Attachments must be {setting('chat_mb')} MB or smaller.")
         if limited("chat", str(me()), 200) or (raw is not None and limited("attach", str(me()), 30)):
             return error("Slow down and try again in a few minutes.")
         reply = form.get("reply_to", type=int)
@@ -304,7 +304,7 @@ def create_chats(store, box, tools):
             mime = media_type(raw, kind == "voice")
             if raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[8:12] == b"WEBP":
                 try:  # re-encoding removes location and camera data
-                    raw, mime = clean_photo(io.BytesIO(raw)), "image/jpeg"
+                    raw, mime = clean_photo(io.BytesIO(raw), setting("chat_mb")), "image/jpeg"
                 except ValueError as problem:
                     return error(str(problem))
             kind = ("voice" if kind == "voice" and mime.startswith("audio/") else
@@ -436,7 +436,7 @@ def create_chats(store, box, tools):
                     if user["id"] in chat["members"]:
                         leave_chat(chat, user["id"])
                 elif user["id"] not in chat["members"]:
-                    if len(chat["members"]) >= MAX_MEMBERS or limited("addmember", str(me()), 50):
+                    if len(chat["members"]) >= setting("members") or limited("addmember", str(me()), 50):
                         return error("No more members can be added now.")
                     db.chats.update_one({"id": cid}, {"$set": {"members": chat["members"] + [user["id"]]}})
         elif action == "block":

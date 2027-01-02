@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Site settings{% endblock %}
+{% block content %}
+<h1>Site settings</h1>
+<p><a href="/admin">Back to the admin page</a></p>
+<p>Changes apply at once. Raise limits a little at a time: higher values use more memory and storage and give abusers more room.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for group, rows in groups.items() %}<h2>{{ group }}</h2>
+  {% for r in rows %}<label for="{{ r.name }}">{{ r.label }} <small>(normal {{ r.normal }}, {{ r.low }} to {{ r.high }})</small></label>
+  <input id="{{ r.name }}" name="{{ r.name }}" type="number" min="{{ r.low }}" max="{{ r.high }}" value="{{ r.value }}">
+  {% endfor %}{% endfor %}
+  <label class="check"><input type="checkbox" name="defaults"> <span>Put everything back to normal</span></label>
+  <label for="admin_password">Your password</label><input id="admin_password" name="admin_password" type="password" required autocomplete="current-password">
+  <button class="btn">Save settings</button>
+</form>
+{% endblock %}

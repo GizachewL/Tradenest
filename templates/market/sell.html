@@ -18,10 +18,10 @@
   <label for="currency">Currency</label><select id="currency" name="currency">{% for c in CURRENCIES %}<option {{ 'selected' if form.get('currency') == c }}>{{ c }}</option>{% endfor %}</select>
   <label for="condition">Condition</label><select id="condition" name="condition">{% for c in CONDITIONS %}<option {{ 'selected' if form.get('condition') == c }}>{{ c }}</option>{% endfor %}</select>
   <label for="location">Location</label><input id="location" name="location" required maxlength="80" placeholder="City or area" value="{{ form.get('location', '') }}">
-  <label for="download">File for buyers (optional, up to 5 MB)</label><input id="download" name="download" type="file">
+  <label for="download">File for buyers (optional, up to {{ setting('buyer_mb') }} MB)</label><input id="download" name="download" type="file">
   <label class="check"><input type="checkbox" name="private_file" {{ 'checked' if not form or form.get('private_file') }}> <span>Keep this file hidden until I accept an order. Untick to let every member view it online.</span></label>
   <p>Buyers can download it after you accept their order.{% if item and item.file_name %} Current: {{ item.file_name }}.{% endif %}</p>
-  <label for="photos">Photos (up to 4, 5 MB each)</label><input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+  <label for="photos">Photos (up to {{ setting('photos') }}, {{ setting('photo_mb') }} MB each)</label><input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
   {% if item %}<p>Choosing new photos replaces the current ones.</p>
   {% else %}<label class="check"><input type="checkbox" name="rules" required> <span>This follows the <a href="/terms">marketplace rules</a>.</span></label>{% endif %}
   <button class="btn">{{ 'Save changes' if item else 'Publish listing' }}</button>

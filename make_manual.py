@@ -28,17 +28,17 @@ SECTIONS = [
         "Follow your order under Menu, <b>My orders</b>. After the seller accepts, you see their contact. Press <b>I received it</b> when it arrives, then you can rate the seller.",
         "TradeNest does not take payments. Agree payment and delivery with the seller."]),
     ("4. Selling", [
-        "Open Menu, <b>Sell something</b>. Choose a category and type, describe the item, set a price and add up to 4 photos (5 MB each).",
-        "You can attach one file of up to 5 MB for buyers. Keep it hidden until you accept an order, or untick the box to let every member view it.",
+        "Open Menu, <b>Sell something</b>. Choose a category and type, describe the item, set a price and add photos. The form shows how many and how large they can be.",
+        "You can attach one file for buyers (the form shows the size limit). Keep it hidden until you accept an order, or untick the box to let every member view it.",
         "Accept or decline requests under Menu, <b>My orders</b>. Edit or remove listings under <b>My listings</b>."]),
     ("5. Chat", [
         "Search for a member by username or shop name, or press a Chat button on a listing or profile.",
-        "You can make groups, send photos, video, voice messages, files (up to 5 MB), location, contacts and polls.",
+        "You can make groups, send photos, video, voice messages, files (within the size limit), location, contacts and polls.",
         "You can reply, edit, delete, forward, react, pin, search and block.",
         "<b>Common messages</b> offers ready-made questions and answers that you can edit before sending.",
         "Messages are stored encrypted, but this is not end-to-end encryption. There are no voice or video calls."]),
     ("6. Digital library", [
-        "Registered members can view files online. Upload your own, up to 10 MB each, and only what you have the right to share.",
+        "Registered members can view files online. Upload your own, within the size shown, and only what you have the right to share.",
         "Downloading needs the uploader's permission. Press <b>Request download</b> and wait for their answer.",
         "Please do not copy, record or screenshot other people's files without permission. Your username is shown on what you view."]),
     ("7. Staying safe", [

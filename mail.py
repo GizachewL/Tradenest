@@ -18,8 +18,7 @@ from email.message import EmailMessage
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 EMAIL = re.compile(r"[^@\s<>\",;]+@[^@\s<>\",;]+\.[a-z0-9-]{2,}")
-QUIET = timedelta(hours=1)  # at most one message or support email an hour to the same person
-HOURLY = ("message", "support")
+SPACED = ("message", "support")  # these are not sent again to the same person for a while
 log = logging.getLogger(__name__)
 
 
@@ -68,7 +67,8 @@ def dispatch(payload):
 
 
 class Mailer:
-    def __init__(self, store, secret, base_url):
+    def __init__(self, store, secret, base_url, setting):
+        self.setting = setting
         self.store, self.db, self.base_url = store, store.db, base_url
         self.signer = URLSafeTimedSerializer(secret, salt="account-email")
 
@@ -96,7 +96,7 @@ class Mailer:
         if not self.configured():
             return False
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        if self.store.next_id(f"mail-{today}") > int(os.environ.get("MAIL_DAILY_LIMIT", "300")):
+        if self.store.next_id(f"mail-{today}") > self.setting("mail_daily"):
             return False
         dispatch({
             "sender": {"name": "TradeNest", "email": os.environ["MAIL_FROM"]},
@@ -140,10 +140,10 @@ class Mailer:
         user = self.db.users.find_one({"id": uid, "active": True})
         if not user or not user.get("email_confirmed") or user.get("email_off"):
             return
-        if kind in HOURLY:
+        if kind in SPACED:
             now = datetime.now(timezone.utc)
             last = user.get(f"mailed_{kind}", "")
-            if last > (now - QUIET).isoformat():
+            if last > (now - timedelta(minutes=self.setting("quiet_minutes"))).isoformat():
                 return
             self.db.users.update_one({"id": uid}, {"$set": {f"mailed_{kind}": now.isoformat()}})
         self.send(user["account_email"], f"TradeNest: {subject}",

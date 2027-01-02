@@ -13,18 +13,15 @@ from db import stamp
 from trade import add_trade_routes
 
 MODERATOR = 2  # manager stage and above
-PER_PAGE = 12
-MAX_PHOTOS = 4
 MAX_QUANTITY = 1_000_000_000
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 25_000_000
 
 
-def clean_photo(upload):
+def clean_photo(upload, max_mb=5):
     """Re-encode as a small JPEG. This removes GPS and other hidden data, and rejects non-images."""
-    raw = upload.read(MAX_PHOTO_BYTES + 1)
-    if len(raw) > MAX_PHOTO_BYTES:
-        raise ValueError("Each photo must be 5 MB or smaller.")
+    raw = upload.read(max_mb * 1024 * 1024 + 1)
+    if len(raw) > max_mb * 1024 * 1024:
+        raise ValueError(f"Each photo must be {max_mb} MB or smaller.")
     try:
         with Image.open(io.BytesIO(raw)) as picture:
             if picture.format not in ("JPEG", "PNG", "WEBP") or picture.width * picture.height > 25_000_000:
@@ -59,7 +56,6 @@ def unit_price(item, quantity):
     return price
 
 
-FEED_SIZE, MAX_CART = 8, 50
 
 
 def create_market(store, tools):
@@ -67,6 +63,7 @@ def create_market(store, tools):
     login_required, staff_required = tools["login_required"], tools["staff_required"]
     limited, audit = tools["limited"], tools["audit"]
     db, box, notify = store.db, tools["box"], tools["notify"]
+    setting = tools["setting"]
 
     market.add_app_template_global(CATEGORIES, "CATEGORIES")
     market.add_app_template_global(CONDITIONS, "CONDITIONS")
@@ -129,9 +126,9 @@ def create_market(store, tools):
             query["price"] = price
         order = {"low": [("price", 1), ("id", -1)], "high": [("price", -1), ("id", -1)]}.get(sort, [("id", -1)])
         total = db.listings.count_documents(query)
-        pages = max(1, math.ceil(total / PER_PAGE))
+        pages = max(1, math.ceil(total / setting("per_page")))
         page = min(max(args.get("page", 1, type=int), 1), pages)
-        items = list(db.listings.find(query).sort(order).skip((page - 1) * PER_PAGE).limit(PER_PAGE))
+        items = list(db.listings.find(query).sort(order).skip((page - 1) * setting("per_page")).limit(setting("per_page")))
         link = lambda n: url_for("market.browse", **{**args.to_dict(), "page": n})
         return render_template("market/browse.html", items=items, total=total, page=page, pages=pages,
                                link=link, args=args, currency=currency)
@@ -143,8 +140,8 @@ def create_market(store, tools):
         before = request.args.get("before", 0, type=int)
         if before > 0:
             query["id"] = {"$lt": before}
-        rows = list(db.listings.find(query).sort([("id", -1)]).limit(FEED_SIZE + 1))
-        more, rows = len(rows) > FEED_SIZE, rows[:FEED_SIZE]
+        rows = list(db.listings.find(query).sort([("id", -1)]).limit(setting("feed_size") + 1))
+        more, rows = len(rows) > setting("feed_size"), rows[:setting("feed_size")]
         sellers = {u["id"]: u for u in db.users.find({"id": {"$in": [r["seller_id"] for r in rows]}},
                                                       {"password": 0})}
         favorites = carted = set()
@@ -232,14 +229,15 @@ def create_market(store, tools):
         data.update(unit=form["unit"], moq=moq, lead_days=lead, tiers=tiers, private_file=bool(form.get("private_file")))
         download = request.files.get("download")
         if download and download.filename:
-            content = download.read(MAX_PHOTO_BYTES + 1)
-            if len(content) > MAX_PHOTO_BYTES:
-                raise ValueError("The file for buyers must be 5 MB or smaller.")
+            largest = setting("buyer_mb") * 1024 * 1024
+            content = download.read(largest + 1)
+            if len(content) > largest:
+                raise ValueError(f"The file for buyers must be {setting('buyer_mb')} MB or smaller.")
             data["download"] = (download.filename[-100:], content)
         files = [f for f in request.files.getlist("photos") if f.filename]
-        if len(files) > MAX_PHOTOS:
-            raise ValueError(f"Add at most {MAX_PHOTOS} photos.")
-        return data, [clean_photo(f) for f in files]
+        if len(files) > setting("photos"):
+            raise ValueError(f"Add at most {setting('photos')} photos.")
+        return data, [clean_photo(f, setting("photo_mb")) for f in files]
 
     def add_photos(lid, photos):
         return [store.insert("images", listing_id=lid, data=p)["id"] for p in photos]
@@ -438,8 +436,8 @@ def create_market(store, tools):
             on, message = True, "Added to your cart. Open Menu, then My cart."
             if row:
                 db.cart.update_one(key, {"$set": {"quantity": quantity}})
-            elif db.cart.count_documents({"user_id": g.user["id"]}) >= MAX_CART:
-                on, message = False, f"A cart holds up to {MAX_CART} items."
+            elif db.cart.count_documents({"user_id": g.user["id"]}) >= setting("cart"):
+                on, message = False, f"A cart holds up to {setting('cart')} items."
             else:
                 try:
                     db.cart.insert_one({**key, "quantity": quantity})

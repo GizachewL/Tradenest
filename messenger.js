@@ -262,7 +262,7 @@
   $('file').addEventListener('change', async () => {
     const file = $('file').files[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) notice('Attachments must be 5 MB or smaller.');
+    if (file.size > app.dataset.maxMb * 1024 * 1024) notice(`Attachments must be ${app.dataset.maxMb} MB or smaller.`);
     else if (await send({ file, text: $('text').value.trim() })) $('text').value = '';
     $('file').value = '';
   });

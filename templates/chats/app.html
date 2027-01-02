@@ -2,7 +2,7 @@
 {% block title %}Chats{% endblock %}
 {% block width %}{% endblock %}
 {% block content %}
-<div class="tg" id="messenger" data-current="{{ current }}" data-draft="{{ draft }}" data-csrf="{{ csrf_token() }}">
+<div class="tg" id="messenger" data-current="{{ current }}" data-draft="{{ draft }}" data-csrf="{{ csrf_token() }}" data-max-mb="{{ setting('chat_mb') }}">
   <aside class="tg-side">
     <div class="tg-head">
       <input id="chatSearch" type="search" placeholder="Search chats or people" aria-label="Search chats or people">

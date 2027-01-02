@@ -25,14 +25,13 @@ from email_routes import add_email_routes
 from library import create_library
 from mail import Mailer, clean_email
 from market import create_market
+from tuning import MB, PARAMS, Tuning, add_tuning_routes
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC_FILES = {"manual.pdf", "feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
-ADMIN_PAGE = 50  # accounts shown per page
-MAX_FAILURES = 5
 # Admin stages. Only the owner can give or remove them.
 USER, SUPPORT, MANAGER, ADMIN, OWNER = range(5)
 STAGES = ["User", "Support agent", "Manager", "Senior admin", "Owner"]
@@ -61,6 +60,7 @@ def create_app(database=None):
         database = connect(os.environ["MONGODB_URI"])
     store = Store(database)
     db = store.db
+    setting = Tuning(db)
 
     app = Flask(__name__, static_folder=None)
     app.config.update(
@@ -104,6 +104,8 @@ def create_app(database=None):
     def limited(kind, value, limit):
         """Count one use and say whether the limit was already reached."""
         k = key(kind, value)
+        if f"rate_{kind}" in PARAMS:  # the owner can change these
+            limit = setting(f"rate_{kind}")
         if too_many(k, limit):
             return True
         record(k)
@@ -144,7 +146,10 @@ def create_app(database=None):
             if request.endpoint in ("market.sell", "market.edit", "chats.send", "library.upload"):
                 if not g.user:
                     return redirect(url_for("login"))
-                request.max_content_length = 26 * 1024 * 1024  # room for photos and a file
+                # Room for the file or photos that this page accepts, and the rest of the form.
+                size = {"chats.send": setting("chat_mb"), "library.upload": setting("library_mb")}.get(
+                    request.endpoint, setting("photos") * setting("photo_mb") + setting("buyer_mb"))
+                request.max_content_length = (size + 1) * MB
             sent = request.form.get("csrf", "")
             if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
                 abort(400, "This form expired. Go back, reload the page and try again.")
@@ -161,7 +166,7 @@ def create_app(database=None):
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
         return session["csrf"]
-    app.jinja_env.globals.update(csrf_token=csrf_token, STAGES=STAGES, NEEDS=NEEDS)
+    app.jinja_env.globals.update(csrf_token=csrf_token, STAGES=STAGES, NEEDS=NEEDS, setting=setting)
 
     @app.after_request
     def security_headers(response):
@@ -182,7 +187,7 @@ def create_app(database=None):
 
     @app.errorhandler(413)
     def too_large(_):
-        return "That upload is too large. Photos and chat files can be up to 5 MB, library files up to 10 MB.", 413
+        return "That upload is too large. Go back and choose smaller files.", 413
 
     def login_required(view):
         @wraps(view)
@@ -207,14 +212,14 @@ def create_app(database=None):
         # Never built from the request's Host header on the real site: that could be forged.
         return os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or (request.url_root if dev else "")
 
-    mailer = Mailer(store, secret, public_url)
+    mailer = Mailer(store, secret, public_url, setting)
     app.extensions["mailer"] = mailer
-    market = create_market(store, {"login_required": login_required, "staff_required": staff_required,
+    market = create_market(store, {"setting": setting, "login_required": login_required, "staff_required": staff_required,
                                    "limited": limited, "audit": audit, "box": box, "notify": mailer.notify})
     app.register_blueprint(market)
-    chats = create_chats(store, box, {"login_required": login_required, "limited": limited, "notify": mailer.notify})
+    chats = create_chats(store, box, {"setting": setting, "login_required": login_required, "limited": limited, "notify": mailer.notify})
     app.register_blueprint(chats)
-    library = create_library(store, box, {"login_required": login_required, "limited": limited, "audit": audit,
+    library = create_library(store, box, {"setting": setting, "login_required": login_required, "limited": limited, "audit": audit,
                                           "notify": mailer.notify})
     app.register_blueprint(library)
 
@@ -260,7 +265,7 @@ def create_app(database=None):
             email = clean_email(request.form.get("email"))
             k = key("signup")
             problem = password_problem(password, username)
-            if too_many(k, 5):
+            if too_many(k, setting("rate_signup")):
                 flash("Too many sign-ups from your network. Try again in 15 minutes.")
             elif not USERNAME.fullmatch(username):
                 flash("Usernames are 3 to 30 letters, numbers or underscores.")
@@ -293,7 +298,7 @@ def create_app(database=None):
             username = request.form.get("username", "").strip().lower()[:30]
             password = request.form.get("password", "")[:128]
             k = key("login", username)
-            if too_many(k, MAX_FAILURES) or too_many(key("login-ip"), MAX_FAILURES * 4):
+            if too_many(k, setting("rate_login")) or too_many(key("login-ip"), setting("rate_login") * 4):
                 flash("Too many attempts. Try again in 15 minutes.")
                 return render_template("auth.html", register=False), 429
             user = find_user(username=username)
@@ -320,7 +325,7 @@ def create_app(database=None):
 
     def confirmed(password):
         k = key("confirm", str(g.user["id"]))
-        if too_many(k, MAX_FAILURES):
+        if too_many(k, setting("rate_login")):
             return False
         if check_password_hash(g.user["password"], password[:128]):
             return True
@@ -480,10 +485,11 @@ def create_app(database=None):
         if words:
             pattern = {"$regex": re.escape(words)}
             query = {"$or": [{"username": pattern}, {"account_email": pattern}]}
-        pages = max((db.users.count_documents(query) + ADMIN_PAGE - 1) // ADMIN_PAGE, 1)
+        per = setting("admin_page")
+        pages = max((db.users.count_documents(query) + per - 1) // per, 1)
         page = min(page, pages)
         users = list(db.users.find(query, {"password": 0}).sort([("role", -1), ("id", 1)])
-                     .skip((page - 1) * ADMIN_PAGE).limit(ADMIN_PAGE))
+                     .skip((page - 1) * per).limit(per))
         log = list(db.audit.find().sort([("_id", -1)]).limit(50)) if g.user["role"] >= ADMIN else None
         seen = [e[k] for e in log or [] for k in ("actor", "target")]
         return render_template("admin.html", users=users, log=log, temporary=temporary,
@@ -501,6 +507,9 @@ def create_app(database=None):
     add_email_routes(app, store, mailer, {
         "login_required": login_required, "staff_required": staff_required, "limited": limited, "audit": audit,
         "confirmed": confirmed, "password_problem": password_problem, "update_user": update_user, "stage": ADMIN})
+
+    add_tuning_routes(app, setting, {"staff_required": staff_required, "confirmed": confirmed,
+                                     "audit": audit, "stage": OWNER})
 
     @app.get("/admin/manual.pdf")
     @staff_required(SUPPORT)
