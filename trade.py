@@ -94,6 +94,8 @@ def add_trade_routes(market, store, tools):
         return row or store.insert("inquiries", messages=[], updated=stamp(), **key)
 
     def add_message(row, body):
+        other = row["seller_id"] if g.user["id"] == row["buyer_id"] else row["buyer_id"]
+        tools["notify"](other, "message", "You have a new message", f"/market/messages/{row['id']}")
         messages = row["messages"][-199:] + [{"sender": g.user["id"], "body": box.seal(body), "at": stamp()}]
         db.inquiries.update_one({"id": row["id"]}, {"$set": {"messages": messages, "updated": stamp()}})
 
@@ -209,6 +211,7 @@ def add_trade_routes(market, store, tools):
                 store.insert("quotes", rfq_id=rid, seller_id=g.user["id"], price=price,
                              currency=currency, note=field("note", 1000))
                 flash("Quote sent.")
+                tools["notify"](row["buyer_id"], "quote", "You received a quote", f"/market/rfq/{rid}")
             except DuplicateKeyError:
                 flash("You already sent a quote for this request.")
         return redirect(url_for("market.rfq", rid=rid))

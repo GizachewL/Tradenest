@@ -251,6 +251,8 @@ def create_library(store, box, tools):
             else:
                 store.insert("asset_requests", asset_id=item_id, user_id=me(), status="requested", created=stamp())
                 flash("Request sent. The uploader decides.")
+                tools["notify"](row["owner_id"], "library", "Someone asked to download your file",
+                                f"/library/a/{item_id}")
         return redirect(url_for("library.view", source="a", item_id=item_id))
 
     @library.post("/requests/<int:rid>/<decision>")
@@ -263,6 +265,7 @@ def create_library(store, box, tools):
         db.asset_requests.update_one({"id": rid}, {"$set": {"status": "approved" if decision == "approve"
                                                             else "declined"}})
         flash("Saved.")
+        tools["notify"](asked["user_id"], "library", "Your download request was answered", f"/library/a/{row['id']}")
         return redirect(url_for("library.view", source="a", item_id=row["id"]))
 
     def erase(item_id):

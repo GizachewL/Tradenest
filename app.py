@@ -21,7 +21,9 @@ from chats import create_chats
 from crypto import Box
 from categories import BUSINESS_TYPES
 from db import Store, connect, stamp
+from email_routes import add_email_routes
 from library import create_library
+from mail import Mailer, clean_email
 from market import create_market
 
 ROOT = Path(__file__).resolve().parent
@@ -35,6 +37,12 @@ USER, SUPPORT, MANAGER, ADMIN, OWNER = range(5)
 STAGES = ["User", "Support agent", "Manager", "Senior admin", "Owner"]
 # Lowest stage allowed to perform each action on a user of a lower stage.
 NEEDS = {"disable": MANAGER, "enable": MANAGER, "reset": MANAGER, "delete": ADMIN, "stage": OWNER}
+
+
+# Pages a signed-in person can use before they have given an email address.
+NO_EMAIL_NEEDED = {"home", "account", "change_password", "set_email", "logout", "delete_page", "delete_account",
+                   "export", "privacy", "terms", "about", "contact", "help_page", "api_session",
+                   "confirm_email", "forgot", "reset_password", "market.feed", "market.image"}
 
 
 def create_app(database=None):
@@ -106,9 +114,9 @@ def create_app(database=None):
         if password.lower() in COMMON or username in password.lower() or len(set(password)) < 5:
             return "That password is too easy to guess."
 
-    def new_user(username, password, role=USER, must_change=False):
+    def new_user(username, password, role=USER, must_change=False, **extra):
         return store.insert("users", username=username, password=generate_password_hash(password),
-                            role=role, active=True, version=0, must_change=must_change)
+                            role=role, active=True, version=0, must_change=must_change, **extra)
 
     def update_user(uid, **changes):
         """Change a user and sign them out everywhere."""
@@ -141,6 +149,11 @@ def create_app(database=None):
                 abort(400, "This form expired. Go back, reload the page and try again.")
         if g.user and g.user["must_change"] and request.endpoint not in ("account", "change_password", "logout", "privacy", "api_session"):
             flash("Choose a new password to continue.")
+            return redirect(url_for("account"))
+        if g.user and not g.user.get("account_email") and request.endpoint not in NO_EMAIL_NEEDED:
+            if request.headers.get("Accept") == "application/json":  # a button on the home feed
+                return jsonify(on=False, message="Add your email first: open Menu, Settings, My account.")
+            flash("Add your email address to continue.")
             return redirect(url_for("account"))
 
     def csrf_token():
@@ -189,12 +202,19 @@ def create_app(database=None):
             return wrapped
         return decorate
 
+    def public_url():
+        # Never built from the request's Host header on the real site: that could be forged.
+        return os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or (request.url_root if dev else "")
+
+    mailer = Mailer(store, secret, public_url)
+    app.extensions["mailer"] = mailer
     market = create_market(store, {"login_required": login_required, "staff_required": staff_required,
-                                   "limited": limited, "audit": audit, "box": box})
+                                   "limited": limited, "audit": audit, "box": box, "notify": mailer.notify})
     app.register_blueprint(market)
-    chats = create_chats(store, box, {"login_required": login_required, "limited": limited})
+    chats = create_chats(store, box, {"login_required": login_required, "limited": limited, "notify": mailer.notify})
     app.register_blueprint(chats)
-    library = create_library(store, box, {"login_required": login_required, "limited": limited, "audit": audit})
+    library = create_library(store, box, {"login_required": login_required, "limited": limited, "audit": audit,
+                                          "notify": mailer.notify})
     app.register_blueprint(library)
 
     def after_sign_in():
@@ -236,6 +256,7 @@ def create_app(database=None):
         if request.method == "POST":
             username = request.form.get("username", "").strip().lower()
             password = request.form.get("password", "")
+            email = clean_email(request.form.get("email"))
             k = key("signup")
             problem = password_problem(password, username)
             if too_many(k, 5):
@@ -244,6 +265,8 @@ def create_app(database=None):
                 flash("Usernames are 3 to 30 letters, numbers or underscores.")
             elif problem:
                 flash(problem)
+            elif not email:
+                flash("Enter a valid email address.")
             elif request.form.get("business_type") not in BUSINESS_TYPES:
                 flash("Choose what you are: supplier, manufacturer, buyer or another type.")
             elif not request.form.get("consent"):
@@ -251,12 +274,15 @@ def create_app(database=None):
             else:
                 record(k)
                 try:
-                    user = new_user(username, password)
-                    db.users.update_one({"id": user["id"]}, {"$set": {"business_type": request.form["business_type"]}})
+                    user = new_user(username, password, business_type=request.form["business_type"],
+                                    account_email=email, email_confirmed=False)
                 except DuplicateKeyError:
-                    flash("That username is taken.")
+                    flash("That username is taken." if find_user(username=username) else "That email cannot be used.")
                 else:
                     sign_in(user)
+                    if mailer.send_confirmation(user):
+                        flash("We sent you a link to confirm your email.")
+                    mailer.check_target()
                     return redirect(after_sign_in())
         return render_template("auth.html", register=True)
 
@@ -289,7 +315,7 @@ def create_app(database=None):
     @app.get("/account")
     @login_required
     def account():
-        return render_template("account.html")
+        return render_template("account.html", mail_ready=mailer.configured())
 
     def confirmed(password):
         k = key("confirm", str(g.user["id"]))
@@ -322,7 +348,7 @@ def create_app(database=None):
     def export():
         uid = g.user["id"]
         response = jsonify(
-            username=g.user["username"], created=g.user["created"], stage=STAGES[g.user["role"]],
+            username=g.user["username"], account_email=g.user.get("account_email"), created=g.user["created"], stage=STAGES[g.user["role"]],
             history=[{"at": e["at"], "action": e["action"]}
                      for e in db.audit.find({"$or": [{"target": uid}, {"actor": uid}]})],
             support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": box.text(m["body"])}
@@ -378,6 +404,8 @@ def create_app(database=None):
         else:
             db.messages.insert_one({"user_id": uid, "sender_id": g.user["id"], "from_staff": from_staff,
                                     "body": box.seal(body), "at": stamp()})
+            if from_staff:
+                mailer.notify(uid, "support", "Support replied to you", "/support")
 
     @app.get("/help")
     def help_page():
@@ -448,12 +476,18 @@ def create_app(database=None):
         users = list(db.users.find({}, {"password": 0}).sort([("role", -1), ("id", 1)]))
         log = list(db.audit.find().sort([("_id", -1)]).limit(50)) if g.user["role"] >= ADMIN else None
         return render_template("admin.html", users=users, log=log, temporary=temporary,
-                               names={u["id"]: u["username"] for u in users})
+                               names={u["id"]: u["username"] for u in users},
+                               email={**mailer.settings(), "ready": mailer.configured(), "users": len(users),
+                                      "confirmed": sum(1 for u in users if u.get("email_confirmed"))})
 
     @app.get("/admin")
     @staff_required(SUPPORT)
     def admin():
         return admin_page()
+
+    add_email_routes(app, store, mailer, {
+        "login_required": login_required, "staff_required": staff_required, "limited": limited, "audit": audit,
+        "confirmed": confirmed, "password_problem": password_problem, "update_user": update_user, "stage": ADMIN})
 
     @app.get("/admin/manual.pdf")
     @staff_required(SUPPORT)

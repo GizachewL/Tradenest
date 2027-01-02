@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Confirm email{% endblock %}
+{% block content %}
+<h1>Confirm email</h1>
+{% if user %}<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><p>Account: <strong>{{ user.username }}</strong><br>Email: {{ user.account_email }}</p><button class="btn">Confirm this email</button></form>
+{% else %}<p class="notice">This link is no longer valid. Log in and ask for a new one on My account.</p>{% endif %}
+{% endblock %}

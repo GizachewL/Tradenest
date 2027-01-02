@@ -5,6 +5,21 @@
 <h1>Admin</h1>
 <p>Your stage: <strong>{{ STAGES[g.user.role] }}</strong>. <a href="/support/inbox">Support inbox</a>{% if g.user.role >= 2 %} · <a href="/market/reports">Reported listings</a>{% endif %} · <a href="/admin/manual.pdf" target="_blank" rel="noopener">Admin manual (PDF)</a></p>
 {% if temporary %}<p class="notice">Temporary password for <strong>{{ temporary[0] }}</strong>: <code>{{ temporary[1] }}</code><br>It is shown only once. Send it privately.</p>{% endif %}
+{% if g.user.role >= NEEDS.delete %}
+<h2>Email notifications</h2>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <p>Now: <strong>{{ 'On' if email.enabled else 'Off' }}</strong>. Users: {{ email.users }}, with a confirmed email: {{ email.confirmed }}.</p>
+  {% if not email.ready %}<p class="notice">No email service is connected yet, so nothing is sent. Set BREVO_API_KEY and MAIL_FROM in Render.</p>{% endif %}
+  <label for="target">Turn on automatically at this many users (empty for never)</label>
+  <input id="target" name="target" type="number" min="1" max="9999999" value="{{ email.target or '' }}">
+  <label for="email_password">Your password</label><input id="email_password" type="password" name="admin_password" required autocomplete="current-password">
+  <p class="row-actions">
+    <button class="small-btn" formaction="/admin/email/target">Save target</button>
+    <button class="small-btn" formaction="/admin/email/{{ 'off' if email.enabled else 'on' }}">Turn {{ 'off' if email.enabled else 'on' }} now</button>
+  </p>
+</form>
+{% endif %}
 {% if g.user.role >= NEEDS.disable %}
 <h2>User accounts</h2>
 <p>Type your own password in a row to confirm the action.</p>

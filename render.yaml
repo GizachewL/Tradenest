@@ -22,5 +22,9 @@ services:
         sync: false
       - key: OWNER_PASSWORD
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: CONTACT_EMAIL
         sync: false

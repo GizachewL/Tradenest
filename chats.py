@@ -266,6 +266,9 @@ def create_chats(store, box, tools):
                      edited=False, reactions=[], votes=[])
         db.chats.update_one({"id": chat["id"]}, {"$set": {"updated": stamp()}})
         set_state(chat["id"], me(), typing=0)
+        for uid in chat["members"][:50]:
+            if uid != me():
+                tools["notify"](uid, "message", "You have a new message", "/chats")
 
     def save_file(cid, data, mime):
         return store.insert("attachments", chat_id=cid, mime=mime, data=box.seal(data))["id"]

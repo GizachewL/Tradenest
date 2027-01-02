@@ -66,7 +66,7 @@ def create_market(store, tools):
     market = Blueprint("market", __name__, url_prefix="/market")
     login_required, staff_required = tools["login_required"], tools["staff_required"]
     limited, audit = tools["limited"], tools["audit"]
-    db, box = store.db, tools["box"]
+    db, box, notify = store.db, tools["box"], tools["notify"]
 
     market.add_app_template_global(CATEGORIES, "CATEGORIES")
     market.add_app_template_global(CONDITIONS, "CONDITIONS")
@@ -401,6 +401,7 @@ def create_market(store, tools):
                      quantity=quantity, unit=item.get("unit", "piece"),
                      buyer_contact=contact, seller_contact="", note=note[:500], status="requested")
         db.cart.delete_many({"user_id": g.user["id"], "listing_id": item["id"]})
+        notify(item["seller_id"], "order", "You have a new order request", "/market/orders")
 
     def can_buy(item):
         return item["seller_id"] != g.user["id"] and item["status"] == "active" and item["seller_active"]
@@ -512,6 +513,8 @@ def create_market(store, tools):
                 return redirect(url_for("market.orders"))
         if row["status"] in before:
             db.orders.update_one({"id": oid, "status": {"$in": before}}, {"$set": changes})
+            notify(row["buyer_id" if who == "seller_id" else "seller_id"], "order",
+                   f"An order was {after}", "/market/orders")
         return redirect(url_for("market.orders"))
 
     @market.post("/orders/<int:oid>/review")
@@ -575,7 +578,7 @@ def create_market(store, tools):
     # ----- used by account deletion, export and disabling -----
     trade_forget, trade_export = add_trade_routes(market, store, {
         "login_required": login_required, "limited": limited, "audit": audit,
-        "money": money, "cents": cents, "is_moderator": is_moderator, "box": box})
+        "money": money, "cents": cents, "is_moderator": is_moderator, "box": box, "notify": notify})
 
     def forget(uid):
         trade_forget(uid)

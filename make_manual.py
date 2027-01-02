@@ -12,6 +12,9 @@ SECTIONS = [
         "The round chat button at the lower right opens your chats and shows how many messages are unread."]),
     ("2. Your account", [
         "To sign up, press <b>Login</b>, then <b>Sign up</b>. Choose a username of 3 to 30 letters, numbers or underscores.",
+        "Give your email address when you sign up. It is not shown to other members. Open the link we send to confirm it.",
+        "Forgot your password? Select <b>Forgot your password?</b> on the login page. This needs a confirmed email.",
+        "Email notifications may be switched on by the site. Turn yours off on <b>My account</b>.",
         "Use a password of at least 10 characters that is hard to guess, and choose what you are, such as supplier, manufacturer or buyer.",
         "Under Menu, <b>My profile</b>, you can add a shop name, contact information and your shop location on a map. All are optional.",
         "Contact information is shown to signed-in members only if you tick the box. A shop map location is public.",

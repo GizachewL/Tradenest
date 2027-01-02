@@ -22,6 +22,8 @@ class Store:
         d.users.create_index("id", unique=True)
         d.users.create_index("username", unique=True)
         d.users.create_index("role", unique=True, partialFilterExpression={"role": 4})  # one owner
+        d.users.create_index("account_email", unique=True,
+                             partialFilterExpression={"account_email": {"$exists": True}})
         d.attempts.create_index("at", expireAfterSeconds=900)
         d.attempts.create_index("key")
         d.messages.create_index("user_id")

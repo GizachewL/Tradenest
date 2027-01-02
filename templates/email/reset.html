@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}New password{% endblock %}
+{% block content %}
+<h1>Choose a new password</h1>
+{% if user %}<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label for="new">New password for {{ user.username }}</label><input id="new" name="new" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+<button class="btn">Save password</button></form>
+{% else %}<p class="notice">This link is no longer valid. <a href="/forgot">Ask for a new one</a>.</p>{% endif %}
+{% endblock %}
