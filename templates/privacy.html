@@ -19,7 +19,7 @@
   <li>A log of account administration and of staff opening support chats, identified by account number.</li>
   <li>A scrambled fingerprint of your network address to slow down password guessing. It expires after 15 minutes and is cleared on later sign-in activity.</li>
 </ul>
-<p>We require an email address, but not your phone number or real name. Maps are provided by OpenStreetMap, which sees your network address when a map is shown. Our hosting and database providers (Render and MongoDB Atlas) process the data for us, possibly outside your country, and may keep their own logs.</p>
+<p>We require an email address, but not your phone number or real name. Maps are provided by OpenStreetMap, which sees your network address when a map is shown. {% if on_render %}Our hosting and database providers (Render and MongoDB Atlas) process the data for us, possibly outside your country, and may keep their own logs.{% else %}Our hosting and database provider (AletCloud, with a data centre in Addis Ababa) processes the data for us and may keep its own logs.{% endif %}</p>
 <h2>Cookies and browser storage</h2>
 <p>One essential cookie keeps you signed in and protects forms. Your theme choice and unsent chat drafts stay in your browser. There are no advertising or tracking cookies.</p>
 <h2>Why, and who sees it</h2>

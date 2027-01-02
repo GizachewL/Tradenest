@@ -73,6 +73,7 @@ def create_app(database=None):
         MAX_CONTENT_LENGTH=64 * 1024,
         TRUSTED_HOSTS=os.environ.get("TRUSTED_HOSTS", "").split(",") if os.environ.get("TRUSTED_HOSTS") else None,
     )
+    app.jinja_env.globals["on_render"] = bool(os.environ.get("RENDER"))
     if os.environ.get("RENDER") or os.environ.get("BEHIND_PROXY") == "1":
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     dummy_hash = generate_password_hash(secrets.token_hex(16))

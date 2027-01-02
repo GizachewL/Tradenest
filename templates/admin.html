@@ -10,7 +10,7 @@
 <form method="post" class="card">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <p>Now: <strong>{{ 'On' if email.enabled else 'Off' }}</strong>. Users: {{ email.users }}, with a confirmed email: {{ email.confirmed }}.</p>
-  {% if not email.ready %}<p class="notice">No email service is connected yet, so nothing is sent. In Render, set MAIL_FROM and either BREVO_API_KEY or the SMTP settings.</p>{% endif %}
+  {% if not email.ready %}<p class="notice">No email service is connected yet, so nothing is sent. In your hosting settings, set MAIL_FROM and either BREVO_API_KEY or the SMTP settings.</p>{% endif %}
   <label for="target">Turn on automatically at this many users (empty for never)</label>
   <input id="target" name="target" type="number" min="1" max="9999999" value="{{ email.target or '' }}">
   <label for="email_password">Your password</label><input id="email_password" type="password" name="admin_password" required autocomplete="current-password">
