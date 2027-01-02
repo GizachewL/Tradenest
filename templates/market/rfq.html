@@ -6,12 +6,14 @@
 <p><a href="/market/rfq">← Requests</a></p>
 <h1>{{ r.title }}</h1>
 <p><strong>{{ r.quantity }} {{ r.unit }}</strong> · {{ CATEGORIES[r.category][1] }} › {{ r.type }} · to {{ r.destination }}</p>
-<p>Buyer: {{ people.get(r.buyer_id) }} · {{ r.status|title }}</p>
+<p>Buyer: {{ people.get(r.buyer_id) if not g.user or g.user.id == r.buyer_id or billing.may_quote(g.user, r.id) else 'shown after unlocking' }} · {{ r.status|title }}</p>
 <p class="body">{{ r.details }}</p>
 {% if quotes %}<h2>{{ 'Quotes' if g.user.id == r.buyer_id else 'Your quote' }}</h2>
 {% for q in quotes %}<div class="card review"><p class="price">{{ money(q.price, q.currency) }} per unit</p><p><a href="/market/supplier/{{ q.seller_id }}">{{ people.get(q.seller_id) }}</a></p><p class="body">{{ q.note }}</p>
 {% if g.user.id == r.buyer_id %}<form method="post" action="/market/quotes/{{ q.id }}/contact">{{ token() }}<button class="small-btn">Contact supplier</button></form><form method="post" action="/chats">{{ token() }}<input type="hidden" name="usernames" value="{{ usernames.get(q.seller_id) }}"><input type="hidden" name="about" value="request:{{ r.id }}"><button class="small-btn">💬 Chat</button></form>{% endif %}</div>{% endfor %}{% endif %}
 {% if not g.user %}<p><a class="btn" href="/login">Log in to send a quote</a></p>
+{% elif g.user.id != r.buyer_id and r.status == 'open' and not quotes and not billing.may_quote(g.user, r.id) %}
+<form method="post" action="/billing/unlock/{{ r.id }}" class="card">{{ token() }}<p>Unlock this request to contact the buyer and send a quote. You have {{ g.user.lead_credits or 0 }} lead credits.</p><button class="btn">Unlock for 1 credit</button> <a href="/billing">Buy credits</a></form>
 {% elif g.user.id != r.buyer_id and r.status == 'open' and not quotes %}
 <h2>Send a quote</h2>
 <form method="post" action="/market/rfq/{{ r.id }}/quote" class="card">{{ token() }}
@@ -21,7 +23,7 @@
   {{ chips(QUOTE_QUESTIONS, 'note') }}
   <button class="btn">Send quote</button>
 </form>{% endif %}
-{% if g.user and buyer and g.user.id != r.buyer_id %}{{ chat_button(buyer, 'request:' ~ r.id, QUOTE_QUESTIONS) }}{% endif %}
+{% if g.user and buyer and g.user.id != r.buyer_id and billing.may_quote(g.user, r.id) %}{{ chat_button(buyer, 'request:' ~ r.id, QUOTE_QUESTIONS) }}{% endif %}
 {% if g.user and r.status == 'open' and (g.user.id == r.buyer_id or moderator) %}
 <form method="post" action="/market/rfq/{{ r.id }}/close">{{ token() }}<button class="small-btn">{{ 'Close request' if g.user.id == r.buyer_id else 'Remove request' }}</button></form>{% endif %}
 {% endblock %}

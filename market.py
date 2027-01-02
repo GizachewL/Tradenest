@@ -63,7 +63,7 @@ def create_market(store, tools):
     login_required, staff_required = tools["login_required"], tools["staff_required"]
     limited, audit = tools["limited"], tools["audit"]
     db, box, notify = store.db, tools["box"], tools["notify"]
-    setting = tools["setting"]
+    setting, billing = tools["setting"], tools["billing"]
 
     market.add_app_template_global(CATEGORIES, "CATEGORIES")
     market.add_app_template_global(CONDITIONS, "CONDITIONS")
@@ -131,7 +131,8 @@ def create_market(store, tools):
         items = list(db.listings.find(query).sort(order).skip((page - 1) * setting("per_page")).limit(setting("per_page")))
         link = lambda n: url_for("market.browse", **{**args.to_dict(), "page": n})
         return render_template("market/browse.html", items=items, total=total, page=page, pages=pages,
-                               link=link, args=args, currency=currency)
+                               link=link, args=args, currency=currency,
+                               featured=billing.featured() if page == 1 and not query.get("category") and not words else [])
 
     @market.get("/api/feed")
     def feed():
@@ -144,23 +145,30 @@ def create_market(store, tools):
         more, rows = len(rows) > setting("feed_size"), rows[:setting("feed_size")]
         sellers = {u["id"]: u for u in db.users.find({"id": {"$in": [r["seller_id"] for r in rows]}},
                                                       {"password": 0})}
+        top = billing.featured() if before <= 0 else []
+        every = rows + [i for i in top if i["id"] not in {r["id"] for r in rows}]
+        sellers.update({u["id"]: u for u in db.users.find({"id": {"$in": [r["seller_id"] for r in every]}},
+                                                          {"password": 0})})
         favorites = carted = set()
         if g.user:
-            mine = {"user_id": g.user["id"], "listing_id": {"$in": [r["id"] for r in rows]}}
+            mine = {"user_id": g.user["id"], "listing_id": {"$in": [r["id"] for r in every]}}
             favorites = {f["listing_id"] for f in db.favorites.find(mine)}
             carted = {c["listing_id"] for c in db.cart.find(mine)}
-        items = []
-        for row in rows:
+        def card(row):
             seller = sellers.get(row["seller_id"], {})
-            items.append({
+            return {
                 "id": row["id"], "title": row["title"], "description": row["description"][:220],
                 "price": money(row["price"], row["currency"]), "location": row["location"],
                 "image": (row.get("images") or [None])[0], "when": str(row.get("created", ""))[:10],
                 "seller": seller.get("company") or seller.get("username", ""), "seller_id": row["seller_id"],
                 "seller_type": seller.get("business_type", ""),
                 "favorite": row["id"] in favorites, "cart": row["id"] in carted,
-                "own": bool(g.user) and g.user["id"] == row["seller_id"]})
-        return jsonify(items=items, next=rows[-1]["id"] if more else 0)
+                "own": bool(g.user) and g.user["id"] == row["seller_id"]}
+
+        return jsonify(items=[card(r) for r in rows], next=rows[-1]["id"] if more else 0,
+                       featured=[{**card(r), "featured": True} for r in top],
+                       banners=[{"listing_id": b["listing_id"], "text": b["headline"] or b["item"]["title"]}
+                                for b in (billing.banners() if before <= 0 else [])])
 
     @market.get("/search")
     def search():
@@ -188,7 +196,8 @@ def create_market(store, tools):
             order = db.orders.find_one({"listing_id": lid, "buyer_id": g.user["id"],
                                         "status": {"$in": ["requested", "accepted"]}})
         people = names([item["seller_id"]] + [r["buyer_id"] for r in reviews])
-        return render_template("market/listing.html", item=item, reviews=reviews[:10], rating=rating,
+        featured = any(i["id"] == lid for i in billing.featured())
+        return render_template("market/listing.html", featured=featured, item=item, reviews=reviews[:10], rating=rating,
                                count=len(reviews), people=people, saved=saved, in_cart=in_cart, order=order, can_download=may_download(item),
                                moderator=is_moderator(), seller=db.users.find_one({"id": item["seller_id"]}, {"password": 0}))
 
@@ -273,6 +282,8 @@ def create_market(store, tools):
             try:
                 if limited("listing", str(g.user["id"]), 20):
                     raise ValueError("You have posted many listings. Try again in 15 minutes.")
+                if billing.may_list(g.user["id"]):
+                    raise ValueError(billing.may_list(g.user["id"]))
                 if not request.form.get("rules"):
                     raise ValueError("Please confirm your item follows the marketplace rules.")
                 data, photos = read_form()
@@ -321,14 +332,20 @@ def create_market(store, tools):
     @market.post("/listing/<int:lid>/status")
     @login_required
     def status(lid):
-        own_listing(lid)
+        item = own_listing(lid)
         new = request.form.get("status")
         if new not in ("active", "sold"):
             abort(400)
+        if new == "active" and item["status"] != "active" and billing.may_list(g.user["id"]):
+            flash(billing.may_list(g.user["id"]))
+            return redirect(url_for("market.listing", lid=lid))
         db.listings.update_one({"id": lid, "status": {"$ne": "removed"}}, {"$set": {"status": new}})
         return redirect(url_for("market.listing", lid=lid))
 
     def erase_listing(lid):
+        for order in db.orders.find({"listing_id": lid, "status": {"$in": ["requested", "accepted"]}}):
+            billing.cancelled(order)
+        db.slots.delete_many({"listing_id": lid})
         for name in ("images", "files", "favorites", "cart", "reports"):
             db[name].delete_many({"listing_id": lid})
         db.orders.update_many({"listing_id": lid, "status": {"$in": ["requested", "accepted"]}},
@@ -397,7 +414,8 @@ def create_market(store, tools):
         store.insert("orders", listing_id=item["id"], buyer_id=g.user["id"], seller_id=item["seller_id"],
                      title=item["title"], price=unit_price(item, quantity), currency=item["currency"],
                      quantity=quantity, unit=item.get("unit", "piece"),
-                     buyer_contact=contact, seller_contact="", note=note[:500], status="requested")
+                     buyer_contact=contact, seller_contact="", note=note[:500], status="requested",
+                     **billing.order_terms())
         db.cart.delete_many({"user_id": g.user["id"], "listing_id": item["id"]})
         notify(item["seller_id"], "order", "You have a new order request", "/market/orders")
 
@@ -509,8 +527,17 @@ def create_market(store, tools):
             if not changes["seller_contact"]:
                 flash("Add a phone number or email for the buyer.")
                 return redirect(url_for("market.orders"))
+        if action == "accept":
+            changes.update(billing.accept_terms())
+        if action == "complete" and row.get("escrow") == "submitted":
+            flash("Your payment is still being checked. Confirm receipt after that.")
+            return redirect(url_for("market.orders"))
         if row["status"] in before:
-            db.orders.update_one({"id": oid, "status": {"$in": before}}, {"$set": changes})
+            if db.orders.update_one({"id": oid, "status": row["status"]}, {"$set": changes}).modified_count:
+                if action == "complete":
+                    billing.completed(row)
+                elif action == "cancel":
+                    billing.cancelled(row)
             notify(row["buyer_id" if who == "seller_id" else "seller_id"], "order",
                    f"An order was {after}", "/market/orders")
         return redirect(url_for("market.orders"))
@@ -576,7 +603,8 @@ def create_market(store, tools):
     # ----- used by account deletion, export and disabling -----
     trade_forget, trade_export = add_trade_routes(market, store, {
         "login_required": login_required, "limited": limited, "audit": audit,
-        "money": money, "cents": cents, "is_moderator": is_moderator, "box": box, "notify": notify})
+        "money": money, "cents": cents, "is_moderator": is_moderator, "box": box, "notify": notify,
+        "billing": billing})
 
     def forget(uid):
         trade_forget(uid)

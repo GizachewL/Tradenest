@@ -4,6 +4,7 @@
   if (!feed || !location.protocol.startsWith('http')) return;
   const status = document.getElementById('feedStatus'), ask = document.getElementById('signInPrompt');
   let next = 0, busy = false, done = false, session = null;
+  const seen = new Set();
 
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -47,6 +48,14 @@
     button.setAttribute('aria-pressed', String(item[kind]));
   }
 
+  function banner(ad) {
+    const card = el('a', 'card post', '');
+    card.href = '/market/listing/' + ad.listing_id;
+    card.addEventListener('click', e => { if (!session?.user) { e.preventDefault(); prompt(ad.listing_id); } });
+    card.append(el('small', '', 'Sponsored'), el('h2', '', ad.text));
+    return card;
+  }
+
   function post(item) {
     const card = el('article', 'card post');
     const head = el('div', 'post-head'), who = el('div'), seller = el('a', '', item.seller);
@@ -55,6 +64,7 @@
     name.append(seller);
     who.append(name, el('small', '', [item.seller_type, item.location, item.when].filter(Boolean).join(' · ')));
     head.append(el('span', 'avatar', (item.seller[0] || '?').toUpperCase()), who);
+    if (item.featured) card.append(el('span', 'badge', '★ Featured'));
     card.append(head, el('h2', '', item.title), el('p', 'body', item.description));
     const open = el('a');
     open.href = '/market/listing/' + item.id;
@@ -95,7 +105,9 @@
       const response = await fetch('/market/api/feed' + (next ? '?before=' + next : ''), { redirect: 'error' });
       if (!response.ok) throw new Error();
       const data = await response.json();
-      feed.append(...data.items.map(post));
+      const promos = (data.banners || []).map(banner);
+      const fresh = [...(data.featured || []), ...data.items].filter(i => !seen.has(i.id) && seen.add(i.id));
+      feed.append(...promos, ...fresh.map(post));
       next = data.next;
       done = !next;
       status.textContent = done ? (feed.children.length ? 'You have seen everything.' : 'Nothing has been posted yet.') : '';

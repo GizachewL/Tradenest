@@ -282,3 +282,4 @@ footer{padding-bottom:76px}
 @media (max-width:379px){.toplinks svg{display:none}}
 body:has(.tg) footer{display:none}
 @media (min-width:761px){.tg{height:calc(100dvh - 176px)}}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:.85rem;font-weight:700}

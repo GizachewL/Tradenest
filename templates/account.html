@@ -4,6 +4,7 @@
 <h1>{{ g.user.username }}</h1>
 <p>Stage: {{ STAGES[g.user.role] }}</p>
 <p>To log out or delete your account, open Menu, then Settings.</p>
+{% if billing.relevant(g.user) %}<p><a href="/billing">Billing and payments</a></p>{% endif %}
 <h2>Email</h2>
 <form method="post" action="/account/email" class="card">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

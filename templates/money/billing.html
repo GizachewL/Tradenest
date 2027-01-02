@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Billing{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro paid(amount, n) %}<input type="hidden" name="amount" value="{{ amount }}"><label for="ref{{ n }}">Pay {{ shown(amount) }}, then enter the transaction reference</label><input id="ref{{ n }}" name="ref" required minlength="4" maxlength="60">{% endmacro %}
+<h1>Billing</h1>
+{% if c.pay_to and (billing.on('subscriptions') or billing.on('boosts') or billing.on('leads') or entries) %}<div class="card"><strong>How to pay TradeNest</strong><p class="body">{{ c.pay_to }}</p></div>{% endif %}
+
+{% if billing.on('subscriptions') %}
+<h2>Your plan</h2>
+<p><strong>{{ PLANS[plan] }}</strong>{% if plan != 'free' %} until {{ g.user.plan_until }} UTC{% endif %}. {{ used }} of {{ limit }} active listings.</p>
+{% for key in ('pro', 'business') %}
+<form method="post" action="/billing/buy" class="card">{{ token() }}<input type="hidden" name="what" value="{{ key }}">
+  <h3>{{ PLANS[key] }}: {{ shown(c[key ~ '_price']) }} for 30 days, up to {{ c[key ~ '_limit'] }} listings</h3>
+  {{ paid(c[key ~ '_price'], key) }}<button class="btn">{{ 'Renew' if plan == key else 'Choose' }} {{ PLANS[key] }}</button>
+</form>{% endfor %}
+<p>Free: up to {{ c.free_limit }} listings.</p>
+{% endif %}
+
+{% if billing.on('boosts') and listings %}
+<h2>Boost a listing</h2>
+<form method="post" action="/billing/buy" class="card">{{ token() }}<input type="hidden" name="what" value="boost">
+  <p>Featured for {{ c.boost_days }} days.</p>
+  <label for="listing">Listing</label><select id="listing" name="listing">{% for i in listings %}<option value="{{ i.id }}" {{ 'selected' if i.id == chosen }}>{{ i.title }}</option>{% endfor %}</select>
+  {{ paid(c.boost_price, 'b') }}<button class="btn">Buy boost</button>
+</form>
+{% endif %}
+
+{% if billing.on('leads') %}
+<h2>Lead credits</h2>
+<p>You have <strong>{{ g.user.lead_credits or 0 }}</strong>. One credit unlocks one quotation request.</p>
+<form method="post" action="/billing/buy" class="card">{{ token() }}<input type="hidden" name="what" value="lead">
+  <input type="hidden" name="amount" id="leadAmount" value="{{ c.lead_price * 10 }}">
+  <p>{{ shown(c.lead_price) }} each.</p>
+  <label for="credits">Number of credits</label><input id="credits" name="credits" type="number" min="1" max="500" value="10" data-price="{{ c.lead_price }}">
+  <label for="refl">Pay <span id="leadTotal">{{ shown(c.lead_price * 10) }}</span>, then enter the transaction reference</label><input id="refl" name="ref" required minlength="4" maxlength="60">
+  <button class="btn">Buy credits</button>
+</form>
+{% endif %}
+
+{% if billing.on('escrow') or held %}
+<h2>Payouts to you</h2>
+<form method="post" action="/billing/payout-details" class="card">{{ token() }}
+  <label for="details">Bank account or mobile money (name, provider and number)</label><textarea id="details" name="details" maxlength="300" required>{{ details }}</textarea>
+  <label for="pd">Your password</label><input id="pd" name="current" type="password" required autocomplete="current-password">
+  <button class="btn">Save payout details</button>
+</form>
+{% for o in held %}<p>Order #{{ o.id }}, {{ o.title }}: {{ shown((o.quantity or 1) * o.price - (o.fee or 0), o.currency) }} · {{ 'paid to you' if o.escrow == 'paid_out' else ('waiting for payout' if o.status == 'completed' else 'held until delivery') }}</p>{% endfor %}
+{% for p in payouts %}<p class="notice">{{ 'Refund' if p.kind == 'refund' else 'Payout' }} of {{ shown(p.amount, p.currency) }} · reference {{ p.ref }} · {{ p.created }} UTC</p>{% endfor %}
+{% endif %}
+
+<h2>Your payments and fees</h2>
+<div class="scroll"><table><thead><tr><th>Date (UTC)</th><th>For</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+{% for e in entries %}<tr><td>{{ e.at }}</td><td>{{ TYPES[e.type] }}{% if e.note %}<br><small>{{ e.note }}</small>{% endif %}</td><td>{{ shown(e.amount, e.currency) }}</td>
+<td>{{ {'due': 'To pay', 'submitted': 'Being checked', 'collected': 'Confirmed', 'rejected': 'Not accepted'}[e.status] }}
+{% if e.status == 'due' %}<form method="post" action="/billing/due/{{ e.id }}" class="row-actions">{{ token() }}<input name="ref" required minlength="4" maxlength="60" placeholder="Transaction reference" aria-label="Transaction reference"><button class="small-btn">I paid</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">Nothing yet.</td></tr>{% endfor %}
+</tbody></table></div>
+<script src="/money.js"></script>
+{% endblock %}

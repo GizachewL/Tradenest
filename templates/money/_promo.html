@@ -1,0 +1,1 @@
+{% macro banners() %}{% for b in billing.banners() %}<a class="card promo link" href="/market/listing/{{ b.listing_id }}"><div><h2>{{ b.headline or b.item.title }}</h2><p>Sponsored</p></div></a>{% endfor %}{% endmacro %}

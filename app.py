@@ -25,10 +25,11 @@ from email_routes import add_email_routes
 from library import create_library
 from mail import Mailer, clean_email
 from market import create_market
+from monetize import Billing, add_money_routes, shown
 from tuning import MB, PARAMS, Tuning, add_tuning_routes
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_FILES = {"manual.pdf", "feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js"}  # nothing else in the folder is served
+PUBLIC_FILES = {"manual.pdf", "feed.js", "extra.js", "styles.css", "script.js", "theme.js", "menu.js", "chat.js", "messenger.js", "money.js"}  # nothing else in the folder is served
 USERNAME = re.compile(r"[a-z0-9_]{3,30}")
 COMMON = {"password123", "1234567890", "qwertyuiop", "password1234", "iloveyou123"}
 WINDOW = timedelta(minutes=15)
@@ -214,7 +215,10 @@ def create_app(database=None):
 
     mailer = Mailer(store, secret, public_url, setting)
     app.extensions["mailer"] = mailer
-    market = create_market(store, {"setting": setting, "login_required": login_required, "staff_required": staff_required,
+    billing = Billing(store, box, mailer.notify)
+    app.extensions["billing"] = billing
+    app.jinja_env.globals.update(billing=billing, shown=shown)
+    market = create_market(store, {"billing": billing, "setting": setting, "login_required": login_required, "staff_required": staff_required,
                                    "limited": limited, "audit": audit, "box": box, "notify": mailer.notify})
     app.register_blueprint(market)
     chats = create_chats(store, box, {"setting": setting, "login_required": login_required, "limited": limited, "notify": mailer.notify})
@@ -246,7 +250,8 @@ def create_app(database=None):
     @app.get("/api/session")
     def api_session():
         return jsonify(user=g.user["username"] if g.user else None,
-                       role=g.user["role"] if g.user else USER, csrf=csrf_token())
+                       role=g.user["role"] if g.user else USER, csrf=csrf_token(),
+                       billing=bool(g.user) and billing.relevant(g.user))
 
     @app.get("/privacy")
     def privacy():
@@ -360,7 +365,7 @@ def create_app(database=None):
             support_messages=[{"at": m["at"], "from_staff": m["from_staff"], "body": box.text(m["body"])}
                               for m in db.messages.find({"user_id": uid}).sort([("_id", 1)])],
             chat_messages=chats.export(uid),
-            marketplace=market.export(uid), library=library.export(uid),
+            marketplace=market.export(uid), library=library.export(uid), billing=billing.export(uid),
             profile={k: g.user.get(k) for k in ("business_type", "company", "place", "about", "phone", "email",
                                                 "other_contact", "website", "point")})
         response.headers["Content-Disposition"] = "attachment; filename=my-data.json"
@@ -386,6 +391,8 @@ def create_app(database=None):
             flash("Password is wrong, or there were too many attempts.")
         elif g.user["role"] == OWNER:
             flash("The owner account cannot be deleted here.")
+        elif billing.holds_money_for(g.user["id"]):
+            flash("You have a payment or escrow still open. Delete your account once it is settled.")
         else:
             audit("account deleted", g.user["id"])
             remove_user(g.user["id"])
@@ -508,6 +515,8 @@ def create_app(database=None):
         "login_required": login_required, "staff_required": staff_required, "limited": limited, "audit": audit,
         "confirmed": confirmed, "password_problem": password_problem, "update_user": update_user, "stage": ADMIN})
 
+    add_money_routes(app, billing, {"login_required": login_required, "staff_required": staff_required,
+                                    "limited": limited, "audit": audit, "confirmed": confirmed, "stage": OWNER})
     add_tuning_routes(app, setting, {"staff_required": staff_required, "confirmed": confirmed,
                                      "audit": audit, "stage": OWNER})
 
@@ -539,6 +548,9 @@ def create_app(database=None):
             market.set_active(uid, action == "enable")
             library.set_active(uid, action == "enable")
         elif action == "delete":
+            if billing.holds_money_for(uid):
+                flash("This account has a payment or escrow still open. Settle it first, or disable the account.")
+                return redirect(url_for("admin"))
             remove_user(uid)
         elif action == "stage":
             stage = request.form.get("stage", type=int)

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Revenue control{% endblock %}
+{% block width %}{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro password() %}<input type="password" name="admin_password" required placeholder="Your password" aria-label="Your password" autocomplete="current-password">{% endmacro %}
+{% macro per(amounts) %}{% for cur, v in amounts.items() %}<div>{{ shown(v, cur) }}</div>{% else %}<div>{{ shown(0) }}</div>{% endfor %}{% endmacro %}
+<h1>Revenue control</h1>
+<p><a href="/admin">Admin page</a> · <a href="#settings">Switches and prices</a> · <a href="#payouts">Payouts</a> · <a href="#ledger">Ledger</a> · <a href="#slots">Featured and banners</a></p>
+<p class="notice">Monetization is <strong>{{ 'ON' if c.master else 'OFF' }}</strong>. The site moves no money: check each reference in your bank or mobile money account before you confirm it.</p>
+
+<p class="chips">{% for v, label in PERIODS.items() %}<a href="/admin/revenue?period={{ v }}">{{ '● ' if v == period }}{{ label }}</a>{% endfor %}</p>
+<div class="grid">
+  <div class="card"><h3>Gross marketplace volume</h3>{{ per(s.gmv) }}<small>Completed orders, {{ PERIODS[period]|lower }}</small></div>
+  <div class="card"><h3>Net platform revenue</h3>{{ per(s.revenue) }}<small>{% for k, v in s.streams.items() %}{{ TYPES[k[0]] }}: {{ shown(v, k[1]) }}<br>{% else %}Confirmed money only{% endfor %}</small></div>
+  <div class="card"><h3>Pending seller payouts</h3>{{ per(s.pending) }}<small>Owed now</small></div>
+  <div class="card"><h3>Active paid subscribers</h3><div>{{ s.subscribers }}</div><small>Now</small></div>
+</div>
+
+<h2>Payments to check</h2>
+<div class="scroll"><table><thead><tr><th>From</th><th>For</th><th>Amount</th><th>Reference</th><th>Decision</th></tr></thead><tbody>
+{% for e in waiting %}<tr><td>{{ e.username }}</td><td>{{ TYPES[e.type] }} {{ e.meta.plan if e.meta and e.meta.plan }}{% if e.meta and e.meta.listing_id %}, listing #{{ e.meta.listing_id }}{% endif %}{% if e.meta and e.meta.credits %}, {{ e.meta.credits }} credits{% endif %}{{ e.note or '' }}</td><td>{{ shown(e.amount, e.currency) }}</td><td><code>{{ e.ref }}</code></td>
+<td><form method="post" class="row-actions">{{ token() }}{{ password() }}<button class="small-btn" formaction="/admin/revenue/payment/{{ e.id }}/confirm">Confirm</button><button class="small-btn" formaction="/admin/revenue/payment/{{ e.id }}/reject">Reject</button></form></td></tr>
+{% endfor %}
+{% for o in orders if o.escrow == 'submitted' %}<tr><td>{{ people.get(o.buyer_id, {}).username }}</td><td>Order #{{ o.id }} (escrow){% if o.status == 'cancelled' %}, cancelled{% endif %}</td><td>{{ shown((o.quantity or 1) * o.price, o.currency) }}</td><td><code>{{ o.pay_ref }}</code></td>
+<td><form method="post" class="row-actions">{{ token() }}{{ password() }}<button class="small-btn" formaction="/admin/revenue/order/{{ o.id }}/confirm">Confirm</button><button class="small-btn" formaction="/admin/revenue/order/{{ o.id }}/reject">Reject</button></form></td></tr>
+{% endfor %}
+</tbody></table></div>
+
+<h2 id="payouts">Seller payouts and escrow</h2>
+<div class="scroll"><table><thead><tr><th>Vendor</th><th>Orders</th><th>Pending balance</th><th>Bank or mobile money</th><th>Status</th><th>Action</th></tr></thead><tbody>
+{% for r in owed %}<tr><td>{{ r.name }}</td><td>{{ r.orders|length }}</td><td>{{ shown(r.amount, r.currency) }}</td><td class="body">{{ r.details or 'Not given yet' }}</td><td>{{ 'On hold' if r.held else 'Ready' }}</td>
+<td><form method="post" action="/admin/revenue/payout/{{ r.seller_id }}/paid" class="row-actions">{{ token() }}<input type="hidden" name="currency" value="{{ r.currency }}"><input type="hidden" name="amount" value="{{ r.amount }}">
+{% if not r.held %}<input name="ref" maxlength="60" placeholder="Transaction reference" aria-label="Transaction reference">{% endif %}{{ password() }}
+{% if r.held %}<button class="small-btn" formaction="/admin/revenue/payout/{{ r.seller_id }}/resume">Resume payout</button>{% else %}<button class="small-btn">Approve &amp; mark as paid</button><button class="small-btn" formaction="/admin/revenue/payout/{{ r.seller_id }}/hold">Hold payout</button>{% endif %}</form></td></tr>
+{% else %}<tr><td colspan="6">No payouts waiting.</td></tr>{% endfor %}
+</tbody></table></div>
+{% set open = orders|selectattr('escrow', 'equalto', 'held')|selectattr('status', 'equalto', 'accepted')|list %}
+{% set refunds = orders|selectattr('escrow', 'equalto', 'refund_due')|list %}
+{% if open %}<h3>Money held until delivery</h3>
+{% for o in open %}<form method="post" class="card row-actions">{{ token() }}<span>Order #{{ o.id }}: {{ people.get(o.buyer_id, {}).username }} → {{ people.get(o.seller_id, {}).username }}, {{ shown((o.quantity or 1) * o.price, o.currency) }}</span>{{ password() }}<button class="small-btn" formaction="/admin/revenue/order/{{ o.id }}/release">Release to seller</button><button class="small-btn" formaction="/admin/revenue/order/{{ o.id }}/refund">Cancel and refund</button></form>{% endfor %}{% endif %}
+{% if refunds %}<h3>Refunds to send</h3>
+{% for o in refunds %}<form method="post" action="/admin/revenue/order/{{ o.id }}/refunded" class="card row-actions">{{ token() }}<span>Order #{{ o.id }}: {{ shown((o.quantity or 1) * o.price, o.currency) }} to {{ people.get(o.buyer_id, {}).username }} (they paid with {{ o.pay_ref }})</span><input name="ref" required maxlength="60" placeholder="Refund reference" aria-label="Refund reference">{{ password() }}<button class="small-btn">Mark refunded</button></form>{% endfor %}{% endif %}
+{% if paid %}<details><summary>Latest payouts and refunds</summary>{% for p in paid %}<p>{{ p.created }} UTC · {{ p.kind }} · account #{{ p.user_id }} · {{ shown(p.amount, p.currency) }} · {{ p.ref }}</p>{% endfor %}</details>{% endif %}
+
+<h2 id="ledger">Revenue and ledger feed</h2>
+<form method="get" action="/admin/revenue#ledger" class="card filter-grid">
+  <div><label for="period">Period</label><select id="period" name="period">{% for v, label in PERIODS.items() %}<option value="{{ v }}" {{ 'selected' if v == period }}>{{ label }}</option>{% endfor %}</select></div>
+  <div><label for="month">Or one month</label><input id="month" name="month" type="month" value="{{ keep.month }}"></div>
+  <div><label for="type">Type</label><select id="type" name="type"><option value="">All</option>{% for v, label in TYPES.items() %}<option value="{{ v }}" {{ 'selected' if keep.type == v }}>{{ label }}</option>{% endfor %}</select></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('collected', 'submitted', 'due', 'rejected') %}<option {{ 'selected' if keep.status == v }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="user">User or vendor name</label><input id="user" name="user" maxlength="30" value="{{ keep.user }}"></div>
+  <button class="btn">Filter</button>
+  <button class="btn ghost" formaction="/admin/revenue/report.csv">Download CSV report</button>
+</form>
+<div class="scroll" id="feedTable"><table><thead><tr><th>Time (UTC)</th><th>Type</th><th>Name</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+{% for e in entries %}<tr><td>{{ e.at }}</td><td>{{ TYPES[e.type] }}</td><td>{{ e.username }}</td><td>{{ shown(e.amount, e.currency) }}</td><td>{{ e.status }}</td></tr>
+{% else %}<tr><td colspan="5">No entries.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if pages > 1 %}<p>{% if page > 1 %}<a href="{{ url_for('revenue', page=page - 1, **keep) }}#ledger">Newer</a> · {% endif %}Page {{ page }} of {{ pages }}{% if page < pages %} · <a href="{{ url_for('revenue', page=page + 1, **keep) }}#ledger">Older</a>{% endif %}</p>{% endif %}
+
+<h2 id="slots">Featured badges and banner slots</h2>
+<p>Paid boosts appear here once you confirm the payment. Banners show on the home and marketplace pages, up to three at a time.</p>
+<form method="post" action="/admin/revenue/slot" class="card filter-grid">{{ token() }}
+  <div><label for="kind">Slot</label><select id="kind" name="kind"><option value="featured">Featured badge</option><option value="banner">Homepage banner</option></select></div>
+  <div><label for="slisting">Listing number (from its web address)</label><input id="slisting" name="listing" type="number" min="1" required></div>
+  <div><label for="days">Days (0 for no end)</label><input id="days" name="days" type="number" min="0" max="365" value="7"></div>
+  <div><label for="headline">Banner text</label><input id="headline" name="headline" maxlength="80"></div>
+  <button class="btn">Assign</button>
+</form>
+<div class="scroll"><table><thead><tr><th>Slot</th><th>Listing</th><th>Ends (UTC)</th><th>Status</th><th>Action</th></tr></thead><tbody>
+{% for x in slots %}<tr><td>{{ 'Banner' if x.kind == 'banner' else 'Featured' }}</td><td><a href="/market/listing/{{ x.listing_id }}">{{ titles.get(x.listing_id, '#' ~ x.listing_id) }}</a></td><td>{{ x.ends or 'No end' }}</td><td>{{ 'Ended' if x.ends and x.ends <= now else x.status|title }}</td>
+<td><form method="post" class="row-actions">{{ token() }}<button class="small-btn" formaction="/admin/revenue/slot/{{ x.id }}/{{ 'pause' if x.status == 'active' else 'approve' }}">{{ 'Pause' if x.status == 'active' else 'Approve' }}</button><button class="small-btn" formaction="/admin/revenue/slot/{{ x.id }}/remove">Remove</button></form></td></tr>
+{% else %}<tr><td colspan="5">No slots yet.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2 id="settings">Switches and prices</h2>
+<form method="post" action="/admin/revenue/settings" class="card">{{ token() }}
+  {% for key, label in SWITCHES.items() %}<label class="check"><input type="checkbox" name="{{ key }}" {{ 'checked' if c[key] }}> <span>{{ label }}</span></label>{% endfor %}
+  <label for="commission_rate">Commission rate (%)</label><input id="commission_rate" name="commission_rate" type="number" min="0" max="30" step="0.01" value="{{ c.commission_bp / 100 }}">
+  {% for key, label in [('free', 'Free'), ('pro', 'Pro'), ('business', 'Business')] %}
+  <div class="filter-grid">
+    {% if key != 'free' %}<div><label for="{{ key }}_price">{{ label }} price for 30 days (ETB)</label><input id="{{ key }}_price" name="{{ key }}_price" type="number" min="1" step="0.01" value="{{ c[key ~ '_price'] / 100 }}"></div>{% endif %}
+    <div><label for="{{ key }}_limit">{{ label }} listing limit</label><input id="{{ key }}_limit" name="{{ key }}_limit" type="number" min="1" value="{{ c[key ~ '_limit'] }}"></div>
+  </div>{% endfor %}
+  <label for="boost_price">Featured boost price (ETB)</label><input id="boost_price" name="boost_price" type="number" min="1" step="0.01" value="{{ c.boost_price / 100 }}">
+  <label for="boost_days">Boost duration (days)</label><input id="boost_days" name="boost_days" type="number" min="1" max="365" value="{{ c.boost_days }}">
+  <label for="lead_price">Lead unlock credit price (ETB)</label><input id="lead_price" name="lead_price" type="number" min="1" step="0.01" value="{{ c.lead_price / 100 }}">
+  <label for="pay_to">How people pay you (bank account or mobile money, shown to members)</label><textarea id="pay_to" name="pay_to" maxlength="500">{{ c.pay_to }}</textarea>
+  <label for="sp">Your password</label><input id="sp" type="password" name="admin_password" required autocomplete="current-password">
+  <button class="btn">Save switches and prices</button>
+</form>
+<script src="/money.js"></script>
+{% endblock %}

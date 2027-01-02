@@ -4,6 +4,8 @@
 {% block content %}
 <p><a href="/market">← Marketplace</a></p>
 <h1>{{ item.title }}</h1>
+{% if featured %}<p><span class="badge">★ Featured</span></p>{% endif %}
+{% if g.user and g.user.id == item.seller_id and item.status == 'active' and billing.on('boosts') %}<p><a class="small-btn" href="/billing?boost={{ item.id }}">Boost this listing</a></p>{% endif %}
 {% if item.status != 'active' %}<p class="notice">This listing is {{ item.status }}.</p>{% endif %}
 <div class="photos">{% for p in item.images %}<img src="/market/image/{{ p }}" alt="Photo {{ loop.index }} of {{ item.title }}">{% endfor %}</div>
 <table class="tiers"><thead><tr><th>Quantity ({{ item.unit or 'piece' }})</th><th>Unit price</th></tr></thead><tbody>

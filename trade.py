@@ -202,7 +202,9 @@ def add_trade_routes(market, store, tools):
         price, currency = cents(request.form.get("price")), request.form.get("currency")
         if row["status"] != "open" or row["buyer_id"] == g.user["id"]:
             abort(400)
-        if price is None or currency not in CURRENCIES:
+        if not tools["billing"].may_quote(g.user, rid):
+            flash("Unlock this request first.")
+        elif price is None or currency not in CURRENCIES:
             flash("Enter a valid unit price.")
         elif limited("quote", str(g.user["id"]), 20):
             flash("Too many quotes. Try again in 15 minutes.")

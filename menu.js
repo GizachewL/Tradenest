@@ -43,10 +43,10 @@
     if (session.user) support.push(['Support chat history', '/support']);
     list.push(['Support', support]);
     if (!session.user) list.push(['Account', [['Log in', '/login'], ['Sign up', '/register'], ['Privacy', '/privacy']]]);
-    if (session.role >= 1) list.push(['Admin', [['Admin page', '/admin'], ['Support inbox', '/support/inbox'], ['Admin manual (PDF)', '/admin/manual.pdf'], ...(session.role >= 4 ? [['Site settings', '/admin/settings']] : []),
+    if (session.role >= 1) list.push(['Admin', [['Admin page', '/admin'], ['Support inbox', '/support/inbox'], ['Admin manual (PDF)', '/admin/manual.pdf'], ...(session.role >= 4 ? [['Revenue control', '/admin/revenue'], ['Site settings', '/admin/settings']] : []),
       ...(session.role >= 2 ? [['Reported listings', '/market/reports']] : [])]]);
     // Log out and account deletion stay folded away here until Settings is opened.
-    if (session.user) list.push(['Settings', [['My account', '/account'], ['My profile', '/market/profile'],
+    if (session.user) list.push(['Settings', [['My account', '/account'], ['My profile', '/market/profile'], ...(session.billing ? [['Billing', '/billing']] : []),
       ['Privacy', '/privacy'], ['Log out', '/logout'], ['Delete account', '/account/delete']]]);
     return list;
   }

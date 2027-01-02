@@ -20,6 +20,11 @@ SECTIONS = [
         "Contact information is shown to signed-in members only if you tick the box. A shop map location is public.",
         "To log out or delete your account, open Menu, then <b>Settings</b>.",
         "To get a copy of your data, open Menu, Settings, <b>My account</b>, then <b>Download my data</b>."]),
+    ("Paid features (only when switched on by the site)", [
+        "Open Menu, Settings, <b>Billing</b> to see your plan, boost a listing, buy lead credits and see your fees.",
+        "Pay by the method shown there, then enter the transaction reference. The purchase starts once it is confirmed.",
+        "With escrow, pay TradeNest after the seller accepts, and select <b>I received it</b> only when you have the goods.",
+        "Sellers paid through escrow must add their bank or mobile money details under Billing."]),
     ("3. Finding and buying", [
         "Scroll the Home page to see the newest listings. Under Menu, <b>Browse market</b>, you can search and filter.",
         "Log in or sign up to view an item, add it to your cart or save it as a favorite.",

@@ -14,6 +14,12 @@
   {% elif o.seller_contact and o.status in ('accepted', 'completed') %}<p>Seller contact: {{ o.seller_contact }}</p>{% endif %}
 
   {% if not selling and o.status in ('accepted', 'completed') %}<p><a href="/market/listing/{{ o.listing_id }}">Open listing and downloads</a></p>{% endif %}
+  {% if o.escrow == 'awaiting' and o.status == 'accepted' %}
+    {% if selling %}<p class="notice">Escrow: waiting for the buyer to pay TradeNest. Do not deliver yet.</p>
+    {% else %}<form method="post" action="/billing/order/{{ o.id }}/pay" class="card"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <p>Pay <strong>{{ shown((o.quantity or 1) * o.price, o.currency) }}</strong> to TradeNest, not to the seller. It is kept until you confirm you received the goods.</p><p class="body">{{ billing.config().pay_to }}</p>
+      <label for="pay{{ o.id }}">Transaction reference</label><input id="pay{{ o.id }}" name="ref" required minlength="4" maxlength="60"><button class="btn">I have paid</button></form>{% endif %}
+  {% elif o.escrow %}<p class="notice">Escrow: {{ {'submitted': 'payment is being checked', 'held': 'payment received and held by TradeNest', 'paid_out': 'paid to the seller', 'refund_due': 'refund is being prepared', 'refunded': 'refunded to the buyer'}.get(o.escrow, '') }}.</p>{% endif %}
   <form method="post" class="row-actions">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     {% if selling and o.status == 'requested' %}

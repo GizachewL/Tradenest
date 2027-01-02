@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "market/_cats.html" import category_select, cards, searchbar, sidebar %}
+{% from "money/_promo.html" import banners with context %}
 {% block title %}Marketplace{% endblock %}
 {% block width %}{% endblock %}
 {% block content %}
@@ -7,6 +8,8 @@
 <div class="shop">
 {{ sidebar() }}
 <div class="shop-main">
+{{ banners() }}
+{% if featured %}<h2>★ Featured</h2>{{ cards(featured) }}{% endif %}
 <div class="card promo"><div><h2>Need something specific?</h2><p>Post a request and compare quotes from suppliers.</p></div><a class="btn" href="/market/rfq/new">Request quotations</a></div>
 <p class="chips"><a href="/market/suppliers">Suppliers</a><a href="/market/rfq">Open requests</a><a href="/market/sell">Sell something</a></p>
 <h1>Marketplace</h1>
